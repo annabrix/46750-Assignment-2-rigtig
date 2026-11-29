@@ -50,10 +50,19 @@ every command uses the base community and day `d1`.
 
 ### 0.3 Question 2
 
-| Report section | Command | Output in `results/base/d1/Q2/` |
+The numbers of Question 2 in the report come from the scripts below (output in `results/base/d1/Q2/`):
+
+| Report section | Command | Time |
 |---|---|---|
-| DP on the base case: cap, then budget balance, then IR | `python main.py --q2` | `DP_<variant>_hourly.csv`, `DP_<variant>_members.csv`, `q2_overview.csv` |
-| Sensitivity over the tariff discount | `python main.py --q2-sensitivity` | `q2_sensitivity_beta.csv` |
+| C's dispatch is each member's best response | `python q2_main.py --q2-best-response` | seconds |
+| DP with the cap only | `python q2_main.py --q2 cap` | seconds |
+| DP with budget balance | `python q2_main.py --q2 bb` | seconds |
+| DP with budget balance and relaxed IR | `python q2_ir_relax.py` | 180 s time limit |
+| DP over seven tariff discounts | `python q2_sensitivity.py` | a few minutes |
+
+The IR relaxation stops at its time limit, so its value is an upper bound and can differ between machines.
+`python main.py --q2` and `--q2-sensitivity` run an alternative implementation of DP (output in `results/base/d1/Q2_dp/`);
+it is not used in the report, but `--q2` is the DP baseline that Question 3 reuses.
 
 ### 0.4 Question 3
 
@@ -74,7 +83,7 @@ in the last column.
 | Report section | Command | Output in `results/base/d1/Q3/` | Time from scratch |
 |---|---|---|---|
 | 3.1 DP prices on 100 test scenarios | `python main.py --q3-baseline` | `q3_baseline_scenario.csv`, `q3_baseline_member.csv`, `q3_scenarios_seed100_theta.csv` | ~10 min |
-| 3.2-3.3 Validation of the variations (limit cases beta_r = 0 and eps = 1 reproduce SDP^b, on 2 scenarios) | `python main.py --q3-validate` | printed | ~5 min |
+| 3.2-3.3 Validation of the variations (limit cases beta_r = 0 and eps = 1 reproduce SDP^b, predicted ordering of the in-sample costs, on 2 scenarios) | `python main.py --q3-validate` | printed; saved run in `q3_validate.log` | ~10 min |
 | 3.4 SDP^b, SDP^CVaR (alpha = 0.2, beta_r = 0.5), SDP^CC (eps = 0.2) vs DP, in- and out-of-sample | `python main.py --q3-sdp --q3-models b,cvar,cc --q3-time-limit 300` | `q3_prices.csv/.png`, `q3_sdp_summary.csv`, `q3_sdp_scenarios.csv`, `q3_sdp_members.csv`, `q3_oos_distribution.png/.pdf` | ~1 h |
 | 3.4 SDP^CC with eps = 0 (elastic budget band 0.5 DKK, deficit tolerance 1 DKK) | `python main.py --q3-sdp --q3-models b,cvar,cc --q3-eps 0 --q3-deficit-tol 1 --q3-cc-budget-tol 0.5 --q3-time-limit 1800` | `SDP_CC_eps0_tol1_btol0.5_N5_seed1_*` | ~1 h |
 | 3.5 Number of in-sample scenarios N = 2, 3, 5, 10 (elastic budget band 0.5 DKK, day-by-day warm start) | `python main.py --q3-nstudy --q3-ns 2,3,5,10 --q3-time-limit 1800` | `q3_nstudy_summary.csv`, `q3_nstudy_scenarios.csv`, `q3_nstudy.png/.pdf` | ~2 h |
