@@ -18,7 +18,22 @@ from src.data_loader import load_community, list_communities
 from src.model import FlexibleConsumerModel
 from src.community_model import CommunityModel
 from src.dynamic_pricing import build_dp, solve_dp, solution_values
-from src.stochastic_pricing import draw_scenarios, evaluate_prices, StochasticDP
+from src.stochastic_pricing import draw_scenarios as _draw_scenarios, evaluate_prices, StochasticDP
+from src import scenario_generation as sg
+
+Q3_THETA_RANGE = None                   # (lo, hi) of the profile scaling theta; None = the uncertainty file (0.8, 1.2)
+
+
+def draw_scenarios(com, n: int, seed: int):
+    """Q3 scenarios of the uncertain reference profile. With Q3_THETA_RANGE set (--q3-theta-range), theta is drawn
+    from the same scaled Beta (mean 1, kappa of the file) on [lo, hi] instead: a variation of how uncertain the
+    members are. The baseline DP (theta = 1) does not change."""
+    if Q3_THETA_RANGE is None:
+        return _draw_scenarios(com, n=n, seed=seed)
+    ids = [m["consumer_id"] for m in com.raw["params"]["consumers"]]
+    spec = sg.rules_to_spec(sg.load_json("preference_uncertainty_params.json"), ids)
+    sg.set_rule(spec, "profile", None, lo=Q3_THETA_RANGE[0], hi=Q3_THETA_RANGE[1])
+    return _draw_scenarios(com, n=n, seed=seed, spec=spec)
 
 import numpy as np
 import pandas as pd
@@ -458,7 +473,7 @@ def _decomposed_start(com, S_in, sdp, x, budget_tol: float | None, day_time_limi
     instead of one model with all N days. The values are copied into sdp by variable name (the names carry the
     scenario id). Returns False if a day has no solution in day_time_limit."""
     by_name = {v.VarName: v for v in sdp.m.getVars()}
-    e_sur, dtol = 0.0, sdp.settings.get("deficit_tol", 0.0)
+    e_sur, dtol, day_cost = 0.0, sdp.settings.get("deficit_tol", 0.0), []
     for sc in S_in:
         day = StochasticDP(com, [sc]).build(objective="expected", budget="none", ir="none")
         for t in day.T:
@@ -474,6 +489,7 @@ def _decomposed_start(com, S_in, sdp, x, budget_tol: float | None, day_time_limi
             if w is not None:
                 w.Start = v.X
         sur = day.v["surplus"][sc["id"]].getValue()
+        day_cost.append(day.v["cost"][sc["id"]].getValue())
         e_sur += sdp.pi[sc["id"]] * sur
         if sdp.v.get("v_def"):               # SDP^CC: no deficit allowed by the binary, the rest in the slack
             sdp.v["v_def"][sc["id"]].Start = 0.0
@@ -481,6 +497,10 @@ def _decomposed_start(com, S_in, sdp, x, budget_tol: float | None, day_time_limi
                 sdp.v["deficit_slack"][sc["id"]].Start = max(0.0, -sur - dtol)
     for t in sdp.T:
         sdp.x[t].Start = float(x[t])
+    if sdp.v.get("cvar") is not None and "zeta" in by_name:   # SDP^CVaR: zeta = worst day, eta = 0 is feasible
+        by_name["zeta"].Start = max(day_cost)
+        for sc in S_in:
+            by_name[f"eta[{sc['id']}]"].Start = 0.0
     if sdp.v.get("budget_slack") is not None:
         sdp.v["budget_slack"].Start = max(0.0, abs(e_sur) - (budget_tol or 0.0))
     return True
@@ -924,7 +944,7 @@ def plot_q3_n_study(out_dir: Path) -> None:
 def run_q3_risk_study(com, out_dir: Path, n: int = 5, seed: int = 1, n_out: int = 100, seed_out: int = 100,
                       epss=(0.0, 0.2, 0.4), betas=(0.0, 0.25, 0.5, 0.75, 1.0), alpha: float = 0.2,
                       deficit_tol: float = 1.0, cc_budget_tol: float | None = 0.5, time_limit: float = 1800,
-                      resolve: bool = False, verbose: bool = False) -> pd.DataFrame:
+                      resolve: bool = False, elastic_tol: float | None = None, verbose: bool = False) -> pd.DataFrame:
     """Q3 step 6: sensitivity of the stochastic variations to the parameter that tunes them, on the same N in-sample
     and n_out out-of-sample scenarios as step 4.
 
@@ -933,6 +953,8 @@ def run_q3_risk_study(com, out_dir: Path, n: int = 5, seed: int = 1, n_out: int 
     as in step 5, so every warm start is feasible. SDP^CVaR: beta_r = weight of CVaR_alpha in the objective;
     beta_r = 0 is SDP^b. Every solved price vector is evaluated in- and out-of-sample (identical price vectors only
     once). Writes q3_risk_summary.csv and the figure q3_risk (.png/.pdf).
+    elastic_tol: also SDP^b and SDP^CVaR with the elastic budget balance (band elastic_tol) and the day-by-day warm
+    start of step 5, e.g. for a new uncertainty setting where no saved solution exists.
     """
     if seed == seed_out:
         raise ValueError("the in-sample seed must differ from the out-of-sample seed (else the sets overlap)")
@@ -976,8 +998,12 @@ def run_q3_risk_study(com, out_dir: Path, n: int = 5, seed: int = 1, n_out: int 
                 "max_deficit_slack_DKK": info.get("max_deficit_slack_DKK"), "budget_slack_DKK": info.get("budget_slack_DKK")}
 
     rows = [row("ref", np.nan, "DP", x_dp, {"status": dp["status"], "runtime_s": dp["runtime_s"], "mip_gap": dp["mip_gap"]})]
-    x_b, info_b = _sdp_solve_or_load(com, S_in, "SDP^b", {}, _q3_tag("b", n, seed, alpha, 0.5, 0.2), out_dir,
-                                     x_start=x_dp, time_limit=time_limit, resolve=False, verbose=verbose)
+    tag_b, params_b, cands_b = _q3_tag("b", n, seed, alpha, 0.5, 0.2), {}, None
+    if elastic_tol is not None:
+        tag_b = tag_b.replace("SDP_b_", f"SDP_b_btol{elastic_tol:g}_")
+        params_b, cands_b = {"budget_tol": elastic_tol}, [("DP", x_dp)]
+    x_b, info_b = _sdp_solve_or_load(com, S_in, "SDP^b", params_b, tag_b, out_dir, x_start=x_dp,
+                                     time_limit=time_limit, resolve=False, verbose=verbose, candidates=cands_b)
     if x_b is None:
         raise RuntimeError("SDP^b has no solution: run step 4 first")
     rows.append(row("ref", np.nan, "SDP^b", x_b, info_b))
@@ -1008,9 +1034,13 @@ def run_q3_risk_study(com, out_dir: Path, n: int = 5, seed: int = 1, n_out: int 
         if b == 0:
             rows.append({**row("CVaR", 0.0, "SDP^b", x_b, info_b), "model": label})
             continue
-        x, info = _sdp_solve_or_load(com, S_in, label, {"objective": "cvar", "alpha": alpha, "beta_r": b},
-                                     _q3_tag("cvar", n, seed, alpha, b, 0.2), out_dir, x_start=x_b,
-                                     time_limit=time_limit, resolve=resolve, verbose=verbose)
+        params, tag, cands = {"objective": "cvar", "alpha": alpha, "beta_r": b}, _q3_tag("cvar", n, seed, alpha, b, 0.2), None
+        if elastic_tol is not None:
+            params["budget_tol"] = elastic_tol
+            tag = tag.replace(f"_N{n}_", f"_btol{elastic_tol:g}_N{n}_")
+            cands = [("SDP^b", x_b), ("DP", x_dp)]
+        x, info = _sdp_solve_or_load(com, S_in, label, params, tag, out_dir, x_start=x_b, time_limit=time_limit,
+                                     resolve=resolve, verbose=verbose, candidates=cands)
         if x is None:
             rows.append({"study": "CVaR", "param": b, "model": label, "status": info.get("status"),
                          "runtime_s": info.get("runtime_s")})
@@ -1102,6 +1132,8 @@ def main() -> None:
     ap.add_argument("--q3-verbose", action="store_true", help="Q3: print the Gurobi log of the SDP solves")
     ap.add_argument("--q3-nstudy", action="store_true", help="Q3 step 5: SDP^b for several N (nested) on the same 100 test days")
     ap.add_argument("--q3-ns", default="2,3,5,10", help="Q3 step 5: values of N, comma-separated")
+    ap.add_argument("--q3-theta-range", default="", help="Q3: lo,hi of the profile scaling theta (default 0.8,1.2 of the file); results in Q3_theta<lo>-<hi>")
+    ap.add_argument("--q3-elastic", action="store_true", help="Q3 step 6: SDP^b and SDP^CVaR with the elastic budget balance (band --q3-budget-tol)")
     ap.add_argument("--q3-risk", action="store_true", help="Q3 step 6: eps sweep of SDP^CC and beta_r sweep of SDP^CVaR")
     ap.add_argument("--q3-epss", default="0,0.2,0.4", help="Q3 step 6: values of eps, comma-separated")
     ap.add_argument("--q3-betas", default="0,0.25,0.5,0.75,1", help="Q3 step 6: values of beta_r, comma-separated")
@@ -1142,31 +1174,39 @@ def main() -> None:
         run_q2_sensitivity(com, RESULTS_DIR / args.community / args.day / "Q2")
     if args.q2:
         run_q2(com, RESULTS_DIR / args.community / args.day / "Q2")
+    global Q3_THETA_RANGE
+    q3_dir = RESULTS_DIR / args.community / args.day / "Q3"
+    if args.q3_theta_range.strip():
+        lo, hi = (float(v) for v in args.q3_theta_range.split(","))
+        Q3_THETA_RANGE = (lo, hi)
+        q3_dir = RESULTS_DIR / args.community / args.day / f"Q3_theta{lo:g}-{hi:g}"
+        print(f"Q3 uncertainty variation: theta in [{lo:g}, {hi:g}]; results in {q3_dir}")
     if args.q3_baseline:
-        run_q3_baseline(com, RESULTS_DIR / args.community / args.day / "Q3")
+        run_q3_baseline(com, q3_dir)
     if args.q3_sdp:
-        run_q3_sdp(com, RESULTS_DIR / args.community / args.day / "Q3", models=args.q3_models.split(","),
+        run_q3_sdp(com, q3_dir, models=args.q3_models.split(","),
                    n=args.q3_n, seed=args.q3_seed, n_out=args.q3_n_out, seed_out=args.q3_seed_out,
                    time_limit=args.q3_time_limit, resolve=args.q3_resolve,
                    alpha=args.q3_alpha, beta_r=args.q3_beta_r, eps=args.q3_eps, deficit_tol=args.q3_deficit_tol,
                    cc_budget_tol=None if args.q3_cc_budget_tol < 0 else args.q3_cc_budget_tol,
                    verbose=args.q3_verbose)
     if args.q3_plot:
-        plot_q3_sdp(RESULTS_DIR / args.community / args.day / "Q3")
+        plot_q3_sdp(q3_dir)
     if args.q3_nstudy:
-        run_q3_n_study(com, RESULTS_DIR / args.community / args.day / "Q3", ns=[int(v) for v in args.q3_ns.split(",")],
+        run_q3_n_study(com, q3_dir, ns=[int(v) for v in args.q3_ns.split(",")],
                        seed=args.q3_seed, n_out=args.q3_n_out, seed_out=args.q3_seed_out,
                        time_limit=args.q3_time_limit, resolve=args.q3_resolve,
                        budget_tol=None if args.q3_budget_tol < 0 else args.q3_budget_tol,
                        resolve_ns=[int(v) for v in args.q3_resolve_ns.split(",") if v.strip()], verbose=args.q3_verbose)
     if args.q3_risk:
-        run_q3_risk_study(com, RESULTS_DIR / args.community / args.day / "Q3", n=args.q3_n, seed=args.q3_seed,
+        run_q3_risk_study(com, q3_dir, n=args.q3_n, seed=args.q3_seed,
                           n_out=args.q3_n_out, seed_out=args.q3_seed_out,
-                          epss=[float(v) for v in args.q3_epss.split(",")],
-                          betas=[float(v) for v in args.q3_betas.split(",")], alpha=args.q3_alpha,
+                          epss=[float(v) for v in args.q3_epss.split(",") if v.strip()],
+                          betas=[float(v) for v in args.q3_betas.split(",") if v.strip()], alpha=args.q3_alpha,
                           deficit_tol=args.q3_deficit_tol,
                           cc_budget_tol=None if args.q3_cc_budget_tol < 0 else args.q3_cc_budget_tol,
-                          time_limit=args.q3_time_limit, resolve=args.q3_resolve, verbose=args.q3_verbose)
+                          time_limit=args.q3_time_limit, resolve=args.q3_resolve,
+                          elastic_tol=args.q3_budget_tol if args.q3_elastic else None, verbose=args.q3_verbose)
     if args.q3_validate:
         run_q3_validate(com)
 

@@ -1,0 +1,2 @@
+model,status,N,runtime_s,mip_gap,best_bound,objective_DKK,expected_cost_DKK,max_KKT_residual,n_vars,n_constrs,n_sos,budget_tol,budget_slack_DKK,expected_surplus_DKK
+SDP^b,TIME_LIMIT,10,1887.6369082927704,0.00031866318755228366,375.9354499315161,376.0552849073005,376.05465764172186,3.2316371800789057e-12,112595,85462,38640,0.5,0.0,0.25058897980156464

@@ -17,6 +17,81 @@ submission in DTU Learn, or give the link to your group's repository on the fron
 every number and figure of the report with one command per experiment; the scenarios you generate and any
 data you add are part of the code deliverable and must be documented here.
 
+## 0. Reproducing our report (group submission)
+
+This section lists **one command per experiment** of the report. Everything below it (Sections 1-5) is the
+documentation of the starter package. Run every command from the repository root, after the setup of
+Section 1 (Python environment and a **full** Gurobi licence; the restricted licence is too small for Questions 2-3).
+The Question 3 models were solved with **gurobipy 13.0.3**; with 14.0.0rc1 the stochastic models found no feasible
+solution within the time limits.
+
+All results are written under `results/<community>/<day>/` (default `results/base/d1/`). Unless stated otherwise,
+every command uses the base community and day `d1`.
+
+### 0.1 Our code
+
+| File | Content |
+|---|---|
+| `src/model.py` | `FlexibleConsumerModel`: one member's LP (Assignment 1 model), used as the reference R and as the lower level |
+| `src/community_model.py` | `CommunityModel`: the community models R, I and C as one parametrized class (contract switches) |
+| `src/dynamic_pricing.py` | `build_dp` / `solve_dp`: the bilevel pricing model DP as a MILP (members' KKT conditions with SOS1, strong-duality payments); variants `cap`, `bb`, `bb_ir`, `bb_ir_relax` |
+| `src/stochastic_pricing.py` | `draw_scenarios`, `evaluate_prices` (fixed prices on any scenario set, optimistic tie-breaking) and `StochasticDP`: the stochastic models SDP^b, SDP^CVaR and SDP^CC as one parametrized class (`objective`, `budget`, `ir`, `budget_tol` for the elastic budget balance) |
+| `main.py` | one command-line flag per experiment (below), the summaries, tables and figures |
+
+### 0.2 Question 1
+
+| Report section | Command | Output in `results/base/d1/` |
+|---|---|---|
+| Reference model R | `python main.py --reference` | `R_members.csv`, `R_hourly.csv` |
+| Individual contracts I | `python main.py --individual` | `I_members.csv`, `I_hourly.csv` |
+| Community contract C | `python main.py --central` | `C_members.csv`, `C_hourly.csv`, `C_net_consumption.csv` |
+| Sensitivity (discount, cap) | `python main.py --sensitivity` | `sweep_discount.csv`, `sweep_cap.csv` |
+| Settlement (budget balance, IR) | `python main.py --settlement` | `settlement_members.csv` |
+
+### 0.3 Question 2
+
+| Report section | Command | Output in `results/base/d1/Q2/` |
+|---|---|---|
+| DP on the base case: cap, then budget balance, then IR | `python main.py --q2` | `DP_<variant>_hourly.csv`, `DP_<variant>_members.csv`, `q2_overview.csv` |
+| Sensitivity over the tariff discount | `python main.py --q2-sensitivity` | `q2_sensitivity_beta.csv` |
+
+### 0.4 Question 3
+
+**Scenarios and seeds.** The uncertain quantity is the members' reference profile (`rho_t^theta`), with the
+hyper-parameters of `data/preference_uncertainty_params.json` (theta ~ Uniform[0.8, 1.2], independent per member,
+aligned merging). Training (in-sample) scenarios: **seed 1**, N = 5 unless stated. Test (out-of-sample) scenarios:
+**seed 100**, 100 scenarios, the same for every model (common random numbers). The in-sample sets are nested: with
+seed 1, the first N scenarios of a larger set are the smaller set. Every command writes the theta of the scenarios it
+uses to `q3_scenarios_seed<seed>_theta.csv`.
+
+**Saved solutions.** Every solved stochastic model is saved as `<tag>_prices.csv` (the 24 prices) and
+`<tag>_solve.csv` (status, solve time, MIP gap, model size), for example `SDP_b_N5_seed1`,
+`SDP_CVaR_a0.2_b0.5_N5_seed1`, `SDP_CC_eps0_tol1_btol0.5_N5_seed1`, `SDP_b_btol0.5_N10_seed1`. A later command loads
+the saved prices instead of solving again (add `--q3-resolve` to solve again), so the evaluation and the figures can
+be reproduced in minutes from the saved files in `results/base/d1/Q3/`. Solving from scratch takes the times given
+in the last column.
+
+| Report section | Command | Output in `results/base/d1/Q3/` | Time from scratch |
+|---|---|---|---|
+| 3.1 DP prices on 100 test scenarios | `python main.py --q3-baseline` | `q3_baseline_scenario.csv`, `q3_baseline_member.csv`, `q3_scenarios_seed100_theta.csv` | ~10 min |
+| 3.2-3.3 Validation of the variations (limit cases beta_r = 0 and eps = 1 reproduce SDP^b, on 2 scenarios) | `python main.py --q3-validate` | printed | ~5 min |
+| 3.4 SDP^b, SDP^CVaR (alpha = 0.2, beta_r = 0.5), SDP^CC (eps = 0.2) vs DP, in- and out-of-sample | `python main.py --q3-sdp --q3-models b,cvar,cc --q3-time-limit 300` | `q3_prices.csv/.png`, `q3_sdp_summary.csv`, `q3_sdp_scenarios.csv`, `q3_sdp_members.csv`, `q3_oos_distribution.png/.pdf` | ~1 h |
+| 3.4 SDP^CC with eps = 0 (elastic budget band 0.5 DKK, deficit tolerance 1 DKK) | `python main.py --q3-sdp --q3-models b,cvar,cc --q3-eps 0 --q3-deficit-tol 1 --q3-cc-budget-tol 0.5 --q3-time-limit 1800` | `SDP_CC_eps0_tol1_btol0.5_N5_seed1_*` | ~1 h |
+| 3.5 Number of in-sample scenarios N = 2, 3, 5, 10 (elastic budget band 0.5 DKK, day-by-day warm start) | `python main.py --q3-nstudy --q3-ns 2,3,5,10 --q3-time-limit 1800` | `q3_nstudy_summary.csv`, `q3_nstudy_scenarios.csv`, `q3_nstudy.png/.pdf` | ~2 h |
+| 3.6 Sensitivity: beta_r = 0, 0.25, 0.5, 0.75, 1 of SDP^CVaR and eps = 0 of SDP^CC | `python main.py --q3-risk --q3-epss 0 --q3-deficit-tol 1 --q3-cc-budget-tol 0.5 --q3-time-limit 900` | `q3_risk_summary.csv`, `q3_risk.png/.pdf` | ~1 h |
+| 3.6 More uncertain members: theta in [0.6, 1.4] | `python main.py --q3-risk --q3-theta-range 0.6,1.4 --q3-elastic --q3-epss "," --q3-betas 0,0.5,1 --q3-time-limit 900` | `results/base/d1/Q3_theta0.6-1.4/` | ~1.5 h |
+
+Notes:
+
+- The eps = 0 command of 3.4 rewrites `q3_sdp_summary.csv` and `q3_oos_distribution.png` with SDP^CC at eps = 0.
+  Run the default 3.4 command **last** to get the table and figure of the report (it only loads the saved prices).
+- The elastic budget balance (`--q3-budget-tol`, default 0.5 DKK/day; `--q3-cc-budget-tol` for SDP^CC) lets the
+  expected budget miss zero by up to the band for free and penalizes the rest with 100 DKK per DKK, so that any
+  warm-start prices are feasible. The `budget_slack_DKK` column of the summaries shows that the penalized part
+  ends at zero.
+- `--q3-epss ","` is an empty list in PowerShell (an empty string `""` is dropped by PowerShell).
+- `--q3-plot` redraws the 3.4 figures from the saved CSV files without solving; `--q3-verbose` prints the Gurobi log.
+
 ## 1. Setup
 
 ### 1.1 Python environment

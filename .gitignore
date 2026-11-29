@@ -1,7 +1,13 @@
 __pycache__/
 *.py[cod]
 .ipynb_checkpoints/
-results/
+results/*
+!results/base/
+results/base/*
+!results/base/d1/
+results/base/d1/*
+!results/base/d1/Q3/
+!results/base/d1/Q3_theta0.6-1.4/
 venv/
 .venv/
 .DS_Store

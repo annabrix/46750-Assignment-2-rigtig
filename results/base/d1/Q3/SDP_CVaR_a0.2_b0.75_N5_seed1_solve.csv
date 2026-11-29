@@ -1,0 +1,2 @@
+model,status,N,runtime_s,mip_gap,best_bound,objective_DKK,expected_cost_DKK,max_KKT_residual,n_vars,n_constrs,n_sos
+SDP^CVaR beta=0.75,TIME_LIMIT,5,1020.3210000991821,0.0001799468103578215,374.1111938400145,374.1785260722856,370.397168047218,1.531219595563016e-12,56315,42736,19320
