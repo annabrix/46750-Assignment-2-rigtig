@@ -28,12 +28,24 @@ solution within the time limits.
 All results are written under `results/<community>/<day>/` (default `results/base/d1/`). Unless stated otherwise,
 every command uses the base community and day `d1`.
 
+Run the main experiments for all three questions together with:
+
+```bash
+python main.py --all
+```
+
+This runs the Q1 models, settlement and sensitivity sweep, the Q2 best-response check and DP variants,
+and the Q3 in-sample and out-of-sample comparison. Add flags from the tables below to include report
+figures, scenario exports, or additional studies. Individual experiment flags can also be combined, for
+example `python main.py --central --q2-best-response --q3-scenarios`.
+
 ### 0.1 Our code
 
 | File | Content |
 |---|---|
 | `src/model.py` | `FlexibleConsumerModel`: one member's LP (Assignment 1 model), used as the reference R and as the lower level |
 | `src/community_model.py` | `CommunityModel`: the community models R, I and C as one parametrized class (contract switches) |
+| `q2_main.py`, `src/q2_report_pricing.py` | Question 2 report experiments and their pricing model |
 | `src/dynamic_pricing.py` | `build_dp` / `solve_dp`: the bilevel pricing model DP as a MILP (members' KKT conditions with SOS1, strong-duality payments); variants `cap`, `bb`, `bb_ir`, `bb_ir_relax` |
 | `src/stochastic_pricing.py` | `draw_scenarios`, `evaluate_prices` (fixed prices on any scenario set, optimistic tie-breaking) and `StochasticDP`: the stochastic models SDP^b, SDP^CVaR and SDP^CC as one parametrized class (`objective`, `budget`, `ir`, `budget_tol` for the elastic budget balance) |
 | `main.py` | one command-line flag per experiment (below), the summaries, tables and figures |
@@ -48,30 +60,36 @@ every command uses the base community and day `d1`.
 | Sensitivity (discount, cap) | `python main.py --sensitivity` | `sweep_discount.csv`, `sweep_cap.csv` |
 | Settlement (budget balance, IR) | `python main.py --settlement` | `settlement_members.csv` |
 
-From the repository root, run `python fig_q1_comparison.py` to reproduce all four Question 1 figures. The script writes `fig_q1_RIC_comparison.png`, `fig_q1_RIC_gap.png`, `fig_q1_hourly_import.png`, and `fig_q1_member_gains.png` under `results/`. If the base-case settlement CSV is missing, the script generates it before plotting member gains.
+From the repository root, run `python main.py --q1-figures` to reproduce all four Question 1 figures. The script writes `fig_q1_RIC_comparison.png`, `fig_q1_RIC_gap.png`, `fig_q1_hourly_import.png`, and `fig_q1_member_gains.png` under `results/`. If the base-case settlement CSV is missing, the script generates it before plotting member gains.
 
 ### 0.3 Question 2
 
-The numbers of Question 2 in the report come from the scripts below (output in `results/base/d1/Q2/`):
+The Question 2 experiments write to `results/base/d1/Q2/` by default.
 
-| Report section | Command | Time |
-|---|---|---|
-| C's dispatch is each member's best response | `python q2_main.py --q2-best-response` | seconds |
-| DP with the cap only | `python q2_main.py --q2 cap` | seconds |
-| DP with budget balance | `python q2_main.py --q2 bb` | seconds |
-| DP with budget balance and relaxed IR | `python q2_ir_relax.py` | 180 s time limit |
-| DP over seven tariff discounts | `python q2_sensitivity.py` | a few minutes |
+| Experiment | Command |
+|---|---|
+| C's dispatch is each member's best response | `python main.py --q2-best-response` |
+| DP with the cap only | `python main.py --q2 cap` |
+| DP with budget balance | `python main.py --q2 bb` |
+| DP with budget balance and IR | `python main.py --q2 bb_ir` |
+| DP with budget balance and relaxed IR | `python main.py --q2 bb_ir_relax` |
+| DP over seven tariff discounts | `python main.py --q2-sensitivity` |
+| DP over five cap factors | `python main.py --q2-cap-sensitivity` |
+| Redraw the price and member-gains figures from the saved overview | `python main.py --q2-figures` |
+| Generate tables from saved base-day results | `python main.py --q2-report tables` |
 
-The IR relaxation stops at its time limit, so its value is an upper bound and can differ between machines.
-`python main.py --q2` and `--q2-sensitivity` run an alternative implementation of DP (output in `results/base/d1/Q2_dp/`);
-it is not used in the report, but `--q2` is the DP baseline that Question 3 reuses.
+Additional Q2 report diagnostics are listed under `--q2-report` in `python main.py --help`.
+
+The IR relaxation can stop at its time limit, so its value is an upper bound and can differ between machines.
+Use `--q2-time-limit` to set the limit in seconds. The deterministic DP implementation used by Question 3
+is separately available through `--q2-dp` and `--q2-dp-sensitivity`, with output under `Q2_dp/`.
 
 ### 0.4 Question 3
 
 **Scenario data.** From the repository root, run the following command to regenerate all seven scenario CSVs used in Question 3. It uses the same scenario generator as the experiments and does not run the optimization models.
 
 ```bash
-python export_q3_scenarios.py
+python main.py --q3-scenarios
 ```
 
 | Experiment | Uniform range for theta | Training scenarios (seed 1) | Test scenarios (seed 100) | Output folder |

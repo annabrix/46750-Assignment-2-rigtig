@@ -1,6 +1,6 @@
 ### Question 3 scenario data
 
-Run `python export_q3_scenarios.py` from the repository root to regenerate the base 10-day training set and both wider-range sets. The script calls the same generator as the Q3 experiments.
+Run `python main.py --q3-scenarios` from the repository root to regenerate all seven report scenario CSVs. The script calls the same generator as the Q3 experiments.
 
 Each CSV has one row per joint scenario. The first column is the scenario ID and the other 16 columns contain the dimensionless profile exponent for each member. For each hour, the member's reference load is its maximum load multiplied by the hourly base profile factor raised to that exponent.
 

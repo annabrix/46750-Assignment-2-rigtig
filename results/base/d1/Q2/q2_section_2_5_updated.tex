@@ -1,0 +1,97 @@
+% Requires \usepackage{booktabs}.
+
+\subsection{Sensitivity to the DSO Tariff Discount and Import Cap}
+
+We vary the DSO tariff discount and the import cap separately, keeping all other inputs fixed. For each case, the centralized model $\mathcal C$ and the pricing variants use the same discounted tariffs and import cap. The discounted import tariff applies to all imports and the exceedance penalty is charged in addition. The no-contract reference cost is $C^{\mathcal R}=398.241694$ DKK/day. For each variant $v$, we define community savings and efficiency loss as
+\begin{align}
+S^v &= C^{\mathcal R}-C^v, \label{eq:Q2_sensitivity_saving}\\
+\Delta C^v &= C^v-C^{\mathcal C}. \label{eq:Q2_sensitivity_efficiency}
+\end{align}
+Participation is evaluated using $G_i^v=C_i^{\mathcal R}-C_i^v$. A member is counted as worse off when $G_i^v<-10^{-5}$ DKK/day, and total member losses are $\sum_i\max(0,-G_i^v)$.
+
+\subsubsection{Tariff-discount sensitivity}
+
+Table~\ref{tab:Q2_sensitivity} holds the cap factor at $f=1.3$. Cap-only DP and DP+BB attain the centralized optimum at every tested discount, so their community savings coincide with those of $\mathcal C$. Savings rise from a loss of 43.78 DKK/day without a discount to a saving of 50.94 DKK/day at full discount. They first become positive at the tested discount of 0.50. Across the sweep, the number of disadvantaged members under DP+BB falls from ten to six and total losses fall from 104.08 to 49.93 DKK/day. The losses increase slightly from discount 0.50 to 0.625 even though one fewer member loses. Thus, higher savings and fewer disadvantaged members can coincide with larger losses among those still worse off. All four asset-free members lose at every tested discount. The mix of the remaining losses changes: at discount 0.875 three PV-only members lose and all battery-only members gain, whereas at full discount two battery-only members lose and all PV owners gain. The observed distribution depends on the supporting prices selected by the solver.
+
+\begin{table}[htbp]
+\centering
+\caption{Tariff-discount sensitivity at $f=1.3$. C, cap-only DP and DP+BB are OPT throughout. OPT denotes a certified optimum; IF denotes analytical infeasibility in this sweep; TL-F denotes a time limit with a feasible incumbent; TL-N denotes a time limit without an incumbent; NA denotes unavailable or unattempted results. IR losses and counts are relative to the no-contract reference. Listed members are worse off in the saved BB settlement. Asset suffixes apply to each ID in a range.}
+\label{tab:Q2_sensitivity}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}rrrrrrrrcp{0.25\linewidth}@{}}
+\toprule
+$\beta^{\mathrm{DSO}}$ & \shortstack{$C^{\mathcal C}$\\{\scriptsize DKK/day}} & \shortstack{$S^{\mathcal C}$\\{\scriptsize DKK/day}} & \shortstack{$\Delta C^{\mathcal{DP}}$\\{\scriptsize DKK/day}} & \shortstack{$\Delta C^{\mathrm{BB}}$\\{\scriptsize DKK/day}} & $N_{\mathrm{IR}}^{\mathcal{DP}}$ & $N_{\mathrm{IR}}^{\mathrm{BB}}$ & \shortstack{$L_{\mathrm{IR}}^{\mathrm{BB}}$\\{\scriptsize DKK/day}} & \shortstack{Strict\\BB+IR} & Members worse off under BB \\
+\midrule
+0.000 & 442.02 & -43.78 & 0.00 & 0.00 & 13 & 10 & 104.08 & IF & C1--C4, C1--C4\_B, C3--C4\_PV \\
+0.250 & 419.89 & -21.65 & 0.00 & 0.00 & 13 & 9 & 96.50 & IF & C1--C4, C1--C4\_B, C4\_PV \\
+0.500 & 396.68 & 1.56 & 0.00 & 0.00 & 13 & 8 & 91.99 & TL-N & C1--C4, C1--C4\_B \\
+0.625 & 384.51 & 13.73 & 0.00 & 0.00 & 13 & 7 & 93.35 & TL-N & C1--C4, C2--C4\_B \\
+0.750 & 372.16 & 26.08 & 0.00 & 0.00 & 13 & 7 & 91.03 & TL-N & C1--C4, C2--C4\_B \\
+0.875 & 359.77 & 38.48 & 0.00 & 0.00 & 13 & 7 & 87.89 & TL-N & C1--C4, C2--C4\_PV \\
+1.000 & 347.31 & 50.94 & 0.00 & 0.00 & 12 & 6 & 49.93 & TL-N & C1--C4, C3--C4\_B \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+With exact budget balance, internal payments cover the grid bill and the sum of member costs equals community cost,
+\begin{equation}
+\sum_i C_i^{\mathcal{DP}^{BB}} = C^{\mathcal{DP}^{BB}}.
+\label{eq:Q2_BB_aggregate_cost}
+\end{equation}
+Adding individual rationality requires the sum of member costs to be at most $C^{\mathcal R}$. Since centralized dispatch is a lower bound on pricing cost, a necessary condition is
+\begin{equation}
+C^{\mathcal C}(\beta^{\mathrm{DSO}})\leq C^{\mathcal R}.
+\label{eq:Q2_BB_IR_necessary}
+\end{equation}
+The condition fails at discounts 0 and 0.25, which proves strict BB+IR infeasible there. At the five higher discounts the strict searches ended without an incumbent, leaving feasibility unresolved.
+
+\subsubsection{Import-cap tightness sensitivity}
+
+Table~\ref{tab:Q2_cap_Q1_benchmark} holds the discount at 0.75 and uses the Question 1 cap convention, scaling the stored 9.39 kW base limit by $f/1.3$. Cap-only DP reproduces centralized efficiency across the sweep, including at the tightest caps. DP+BB also attains centralized cost for each tested factor from 1.1 upward. At $f=1.1$ and $1.3$, the budget-balanced outcome still leaves eight and seven members worse off, respectively. These cases show that recovering centralized efficiency can leave a participation problem.
+
+For the cap sweep the necessary condition becomes
+\begin{equation}
+C^{\mathcal C}(f)\leq C^{\mathcal R}.
+\label{eq:Q2_cap_necessary}
+\end{equation}
+It fails at $f=0.9$, $1.0$, and $1.1$. Strict BB+IR remains unresolved at the base factor of 1.3. At the tested factor 1.5, the saved budget-balanced solution also satisfies individual rationality at the centralized optimum.
+
+\begin{table}[htbp]
+\centering
+\caption{Import-cap sensitivity at $\beta^{\mathrm{DSO}}=0.75$. C and cap-only DP are OPT throughout. $^{\dagger}$ marks results from a TL-F BB incumbent; all other BB results are OPT. The member lists at the two tightest caps also use the TL-F incumbents. Status codes and ranges follow Table~\ref{tab:Q2_sensitivity}.}
+\label{tab:Q2_cap_Q1_benchmark}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}rrrrrrrrcp{0.25\linewidth}@{}}
+\toprule
+$f$ & Cap (kW) & \shortstack{$C^{\mathcal C}$\\{\scriptsize DKK/day}} & \shortstack{$S^{\mathcal C}$\\{\scriptsize DKK/day}} & \shortstack{$\Delta C^{\mathcal{DP}}$\\{\scriptsize DKK/day}} & \shortstack{$\Delta C^{\mathrm{BB}}$\\{\scriptsize DKK/day}} & $N_{\mathrm{IR}}^{\mathrm{BB}}$ & \shortstack{$L_{\mathrm{IR}}^{\mathrm{BB}}$\\{\scriptsize DKK/day}} & \shortstack{Strict\\BB+IR} & Members worse off under BB \\
+\midrule
+0.9 & 6.50 & 458.44 & -60.20 & 0.00 & 74.87${}^{\dagger}$ & 13${}^{\dagger}$ & 139.76${}^{\dagger}$ & IF & C1--C4, C1--C4\_B, C2--C4\_PV, C3--C4\_PVB \\
+1.0 & 7.22 & 430.18 & -31.94 & 0.00 & 111.08${}^{\dagger}$ & 13${}^{\dagger}$ & 152.07${}^{\dagger}$ & IF & C1--C4, C1--C4\_B, C2--C4\_PV, C3--C4\_PVB \\
+1.1 & 7.95 & 406.19 & -7.95 & 0.00 & 0.00 & 8 & 97.71 & IF & C1--C4, C1--C4\_B \\
+1.3 & 9.39 & 372.16 & 26.08 & 0.00 & 0.00 & 7 & 91.03 & TL-N & C1--C4, C2--C4\_B \\
+1.5 & 10.83 & 357.71 & 40.53 & 0.00 & 0.00 & 0 & 0.00 & OPT & None \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Tight-cap DP+BB solver diagnostics. Each row combines the best incumbent and strongest bound from two 60-second searches. Runtimes include supporting solves. TL-F denotes a feasible incumbent at the time limit. The efficiency-loss lower bound uses the greater of the solver bound and the centralized cost as a lower bound on BB cost.}
+\label{tab:Q2_cap_BB_tight}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{rrrrrrrc}
+\toprule
+$f$ & \shortstack{Incumbent\\{\scriptsize DKK/day}} & \shortstack{Bound\\{\scriptsize DKK/day}} & Gap (\%) & \shortstack{$\Delta C^{\mathrm{BB}}$\\{\scriptsize DKK/day}} & \shortstack{$\Delta C$ lower bound\\{\scriptsize DKK/day}} & Runtime (s) & Status \\
+\midrule
+0.9 & 533.31 & 458.44 & 14.04 & 74.87 & 0.00 & 120.46 & TL-F \\
+1.0 & 541.26 & 430.18 & 20.52 & 111.08 & 0.00 & 120.26 & TL-F \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:Q2_cap_BB_tight} reports the feasible time-limited DP+BB outcomes for the two tightest caps. Their extra costs of 74.87 and 111.08 DKK/day are upper bounds on the optimal efficiency loss. The best bounds leave the lower bound on that loss at zero within numerical tolerance. The searches therefore leave open whether the tight caps create an unavoidable efficiency cost from imposing budget balance.
+
+When a saved budget-balanced settlement has positive aggregate savings relative to $\mathcal R$, the benefiting members' gains can cover the disadvantaged members' losses through unrestricted, budget-neutral fixed transfers that preserve the hourly incentives. This applies to the saved DP+BB outcomes at tested discounts of 0.50 and above and tested cap factors of 1.3 and above. Where aggregate savings are negative, redistribution alone cannot make every member whole. Fixed transfers and strict participation under hourly prices are separate settlement mechanisms.

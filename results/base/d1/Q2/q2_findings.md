@@ -1,0 +1,68 @@
+# Question 2 results for the base community, day d1
+
+## Audit of the report placeholders
+
+- **Table 6 and member gains.** An IR violation is a gain below −10⁻⁵ DKK/day. Total loss sums max(0, −gain) over all members. Cap-only DP has 13 violations and combined losses of 151.059701939 DKK/day. DP+BB has seven violations and combined losses of 91.033290674 DKK/day. The displayed two-decimal losses add to 91.02 DKK/day. The older Q2_verification.aSiNJS settlement totals 89.984006708 DKK/day unrounded and its seven losses add to exactly 90.10 DKK/day at one decimal. The discrepancy comes from comparing different settlements.
+- **Fixed-dispatch placeholder.** Recovered all seven positive slacks, checked their unrounded sum, and independently replayed the fixed schedule to Gurobi optimality. The exact member rows and total are in the [LaTeX replacements](q2_results_tables.tex).
+- **Tables 7–9.** Reconstructed costs and settlements from the corrected sweep files. At f = 0.9 the initial search ended without an incumbent and the seeded retry supplied the retained solution. At f = 1.0 the initial run supplied the better incumbent and the retry yielded the same bound. The selected runs recorded 60.4384 and 60.0170 s, respectively. Table 9 gives combined runtimes of 120.4568 and 120.2595 s, including supporting solves. Each main search had a 60 s limit. The [attempt-level CSV](q2_tight_cap_attempts.csv) records both searches. The supplied draft PDF labels two Question 3 tables as Tables 8 and 9. The replacements marked 8 and 9 here refer to the requested Question 2 cap and tight-cap tables.
+- **Price spike and indifference.** Independently replayed the four saved price vectors and checked all 384 member-hours per vector. The saved 15.925516 DKK/kWh at report hour 20 is a genuine budget-balanced supporting price for the saved physical dispatch. The community exports 12 kWh in that hour, so a change in its price changes net internal payments and requires an offset elsewhere for budget balance. A second budget-balanced vector supports the same physical dispatch with 15.714334 DKK/kWh at hour 20. The cap-only price of 2.116343 DKK/kWh at that hour could not be imposed with exact BB for this fixed dispatch. See the [price witness](q2_bb_price_witness.csv).
+- **Price domain.** The Q2 model defaults to unrestricted hourly prices, matching Equation (7) of the supplied draft. A finite price bound imposes symmetric bounds. The supplied Question 3 sentence saying nonnegative prices are used “as in DP” conflicts with the Q2 implementation and Equation (7).
+- **Reruns.** Replayed the member LPs and fixed-dispatch supporting-price checks. The corrected base and sweep MILP results already had sufficient evidence and were preserved. The older PDF quotes 10.61 DKK/day for a 180 s unrestricted relaxation. No matching verified dispatch and solver record was located, so the replacements use the corrected 60 s result.
+
+## Contract and verification
+
+The manager pays the discounted tariff on every imported kWh and the DSO penalty on each kWh above the cap. With \(a=(1-\beta)\tau^{\mathrm{imp}}\) and \(b=(1-\beta)\tau^{\mathrm{exp}}\), the external bill is
+
+$$
+C^{\mathrm{grid}}=\sum_t\left[(p_t+a)P_t^{\mathrm{imp}}
+ -(p_t-b)P_t^{\mathrm{exp}} + \alpha^{\mathrm{DSO}} E_t\right].
+$$
+
+The cap is soft. The unrestricted pricing models use SOS1 constraints for import and export exclusivity and for complementarity between \(E_t\) and \(\bar P_t-P_t^{\mathrm{imp}}+E_t\). This forces \(E_t=\max(0,P_t^{\mathrm{imp}}-\bar P_t)\) even when the bill enters a budget equality. The centralized LP minimizes a strictly positive exceedance charge, so its optimal exceedance is exact. At a full discount, any cost-neutral simultaneous import and export in the centralized LP is reduced to its net flow for reporting and fixed-dispatch support.
+
+The historical Question-1 branch at dda1776 was rerun for both sweeps. The cap sweep uses the Question 1 implementation \(\bar P_t(f)=\bar P_t(1.3)f/1.3\), which applies the \(fE^R/24\) rule to the stored, rounded base cap of 9.39 kW. The unrounded daily gross import in R is 173.3864 kWh. The base reference, individual-contract and centralized costs are 398.24, 480.67 and 372.16 DKK/day, respectively. The [Question 1 cross-check](q2_q1_crosscheck.csv) gives the benchmark differences by case.
+
+Independent member LPs verify the posted-price costs. The summary CSVs also record primal constraint and bound violations, stationarity, complementarity, the difference between strong-duality payments and \(\sum_t x_tq_{it}\), the reconstructed grid bill and the manager's budget residual. Deliberately imposing positive exceedance at a fixed import equal to the cap made each of the four unrestricted variants infeasible.
+
+## Base dispatch and settlement
+
+The cap-only and budget-balanced pricing variants each attain C's cost of **372.16 DKK/day**. Their savings against R are **26.08 DKK/day**, peak import is **9.39 kW**, exceedance is zero, and the cap binds in **18 hours**. A supporting-price LP attains the centralized lower bound for each variant. C's dual prices yield a 163.77 DKK/day manager surplus. The saved cap-only prices yield a 165.71 DKK/day surplus with 13 members worse off than in R and combined losses of 151.059701939 DKK/day. The saved BB prices balance the budget and leave seven members worse off, with total losses of 91.03 DKK/day. The BB gainers can fund these losses through budget-neutral fixed transfers at the saved settlement. Those transfers are separate from the uniform hourly price.
+
+The fixed-C supporting-price LP fixes every physical variable in [the centralized dispatch](C_dispatch.csv). A slack above \(10^{-8}\) fixes its complementary multiplier to zero. An active row fixes the slack to zero. The LP then imposes stationarity and exact BB and minimizes total member IR slack. Gurobi certified **89.116749 DKK/day** of minimum slack. The affected members and slacks are C1 (13.200295), C2 (15.814295), C2_B (1.501190), C3 (20.799295), C3_B (6.501190), C4 (22.799295), and C4_B (8.501190). This certificate applies to the saved schedule. Strict participation could still be feasible at another dispatch.
+
+The unrestricted strict model timed out after 60 seconds with a **372.162434 DKK/day** cost bound and no incumbent. Its gap is undefined. The unrestricted relaxation timed out with a feasible slack of **89.116749 DKK/day**, a bound of **0** and a **100%** gap.
+
+## Response ranges
+
+For each member, hour and price vector, four LPs minimize and maximize load and net exchange with the member objective at most \(10^{-7}\) DKK above its optimum. The LP feasibility tolerance is \(10^{-9}\). A member-hour counts if either range exceeds \(10^{-4}\) kWh. Out of 384 member-hours, **220** qualify at C dual prices, **274** at the new cap-only prices and **282** at the new BB prices. Load alone varies in 172, 216 and 232 of those member-hours, respectively.
+
+Replaying the previously archived cap-only price vector gives **266** qualifying member-hours, including 184 with variable load. That replay and its 24 input prices are in [the archived-price response ranges](q2_archived_cap_response_ranges.csv). The draft report quotes 258 member-hours. The saved archived price vector reproduces 266 at the documented tolerance. Price vectors that support the same dispatch can yield different ranges. The pricing model selects a favorable combination of member best responses, and members choosing other optima can change metered exchange and settlements.
+
+## Reading the sensitivity results
+
+Under BB, the sum of member costs equals total community cost. Under IR, that sum is at most \(C^{\mathcal R}\). Since \(C^{\mathcal C}\) lower-bounds every pricing dispatch, \(C^{\mathcal C}\le C^{\mathcal R}\) is necessary. The condition rules out strict BB+IR for cap factors 0.9, 1.0 and 1.1, and for discounts 0 and 0.25. The cap sweep recovers strict BB+IR at centralized cost for the tested factor 1.5. The historical 1.3 cap is the base case with unresolved strict feasibility. Cap-only pricing attains C at every factor. BB also attains C from 1.1 upward. At 0.9 and 1.0, the best BB incumbents cost 533.31 and 541.26 DKK/day, have real exceedance and leave gaps of 14.04% and 20.52%. Those two rows retain the best verified incumbent and strongest bound across two 60-second searches, including a retry seeded with supporting prices for alternate dispatches evaluated against the actual cap.
+
+At the base cap, C, cap-only DP and DP+BB attain the same savings at every discount. Savings rise from -43.78 DKK/day at zero discount to 50.94 DKK/day at full discount. At the tested discounts from 0.5 upward, strict feasibility remains unresolved after the time limit.
+
+The figures and tables use the same saved dispatch and settlement CSVs. The sensitivity tables mark feasible time-limited incumbents and distinguish proven infeasibility from unresolved solver outcomes. Compensation is the sum of positive member losses relative to R. The budget residual is total member payment minus the external bill. An IR violation is a cost above R by more than \(10^{-5}\) DKK/day. Summary CSVs include solver objective values, bounds and gaps. For relaxed IR the primary solver objective is total slack, while the dispatch cost is reported separately.
+
+## Figure captions
+
+- **Hourly prices.** Budget-balanced pricing exceeds the centralized price by 13.53 DKK/kWh at hour 20. The upper panel shows the centralized marginal price, with a positive value denoting a cost for an additional kWh of net demand. The lower panels show posted price minus centralized price. Grey shading marks the 18 hours when C reaches its 9.39 kW import cap.
+- **Member gains.** The two-panel plot groups the 16 members by asset ownership. Relative to R, the number worse off falls from 13 to 7. Relative to each member's cheaper option between R and I, it falls from 13 to 8. Both counts apply to the saved supporting prices.
+- **Cost decomposition.** The net gain of each of the seven disadvantaged members and C1_B is decomposed into price, dispatch, and operating-cost effects. [Member cost analysis](q2_member_cost_analysis.md)
+- **Focused dispatch.** The plot compares C4 and C1_B across the day, including C1_B's battery operation and state of charge. [Focused analysis](q2_ir_focused_analysis.md)
+
+## Report text for Sections 2.3–2.6
+
+**2.3 Dynamic pricing and centralized dispatch.** Cap-only and budget-balanced dynamic pricing both reach the centralized cost of 372.16 DKK/day, saving 26.08 DKK/day relative to independent operation at 398.24 DKK/day. The 9.39 kW import cap binds in 18 hours and total exceedance is zero. At hour 20, the saved budget-balanced price is 15.93 DKK/kWh, compared with 2.40 DKK/kWh under centralized dispatch. A different budget-balanced price vector supports the same physical schedule at 15.71 DKK/kWh in that hour, illustrating that the welfare optimum can admit multiple settlements.
+
+**2.4 Budget balance and individual rationality.** Budget balance reduces the manager’s surplus from 165.71 DKK/day to zero. The number of members worse off than under R falls from 13 to seven, and their combined losses fall from 151.06 to 91.03 DKK/day. At the saved centralized dispatch, the supporting-price LP certifies minimum total participation slack of 89.116749 DKK/day, distributed across the seven members shown in the fixed-dispatch table. The unrestricted strict model reached the 60 s time limit with a 372.16 DKK/day cost bound and no incumbent, so its optimality gap is undefined. The unrestricted relaxed model found a slack incumbent of 89.12 DKK/day, with a zero lower bound and a 100% gap. Whether a different dispatch achieves strict participation remains open.
+
+**2.5 Tariff discount and import cap.** At the base cap, savings under C, cap-only DP and budget-balanced DP coincide at all tested discounts, rising from −43.78 to 50.94 DKK/day. Savings first turn positive at the tested discount of 0.50. Strict budget balance and participation are analytically incompatible at discounts 0 and 0.25, where even centralized cost exceeds the aggregate outside option. Strict feasibility remains unresolved at the five higher discounts. At a fixed discount of 0.75, the same aggregate test rules out strict participation at cap factors of 0.9, 1.0 and 1.1. The base factor of 1.3 remains unresolved, while the tested factor of 1.5 admits a strict solution at centralized cost. The budget-balanced incumbents at 0.9 and 1.0 cost 533.31 and 541.26 DKK/day, with gaps of 14.04% and 20.52%.
+
+**2.6 Conclusion.** Uniform prices can coordinate an efficient, budget-balanced community schedule. The best-response range tests also show that individually optimal schedules need not be unique. At the centralized, cap-only and budget-balanced prices, respectively, 220, 274 and 282 of 384 member-hours admit different load or net exchange within the stated tolerance. At the saved budget-balanced settlement, fixed transfers can cover the 91.03 DKK/day in losses from other members’ gains while retaining the hourly marginal incentives.
+
+## Reproduction
+
+The [repository README](../../../../README.md) lists the reproduction commands. Run `python q2_audit.py` for the base and sweep checks and the supporting-price and response-range LP replays. Use `python q2_sensitivity_tables.py` to rebuild the final Section 2.5. The main unrestricted solves used a 60-second limit per call, four threads in Gurobi 13.0.3 and a relative MIP gap of (10^{-4}). The pricing models used unbounded uniform prices. Dispatch hours in the raw CSVs are zero-based. The price comparison figure uses report hours 1–24.

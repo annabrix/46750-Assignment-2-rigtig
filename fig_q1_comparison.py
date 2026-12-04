@@ -18,7 +18,6 @@ from matplotlib.patches import Patch
 
 import pandas as pd
 
-from main import run_settlement
 from src.data_loader import load_community
 from src.community_model import CommunityModel
 
@@ -119,6 +118,8 @@ ASSET_GROUPS = [("No assets", ""), ("Battery only", "_B"), ("PV only", "_PV"), (
 def fig_member_gains():
     """Individual rationality of C: each member's gain against R and against I, grouped by asset class."""
     if not SETTLEMENT_CSV.exists():
+        from main import run_settlement
+
         run_settlement(load_community("base", day="d1"), SETTLEMENT_CSV.parent)
     df = pd.read_csv(SETTLEMENT_CSV)
     suffix = df["consumer_id"].map(lambda i: "_" + i.split("_", 1)[1] if "_" in i else "")
@@ -162,11 +163,7 @@ def fig_member_gains():
 
 FIGURES = ["bars2x2", "bars", "hourly", "gains"]
 
-if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--figs", default=",".join(FIGURES), help=f"comma-separated, from {FIGURES}")
-    figs = [f.strip() for f in ap.parse_args().figs.split(",")]
-
+def run_figures(figs=FIGURES):
     if {"bars2x2", "bars", "hourly"} & set(figs):      # only solve R, I and C when a figure needs them
         com = load_community("base", day="d1")
         models, cap = solve_base(com)
@@ -178,3 +175,8 @@ if __name__ == "__main__":
             fig_hourly(models, cap)
     if "gains" in figs:
         fig_member_gains()
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--figs", default=",".join(FIGURES), help=f"comma-separated, from {FIGURES}")
+    run_figures([f.strip() for f in ap.parse_args().figs.split(",")])

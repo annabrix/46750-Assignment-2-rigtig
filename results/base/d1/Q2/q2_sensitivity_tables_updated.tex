@@ -1,0 +1,57 @@
+% Requires \usepackage{booktabs}.
+
+\begin{table}[htbp]
+\centering
+\caption{Tariff-discount sensitivity at $f=1.3$. C, cap-only DP and DP+BB are OPT throughout. OPT denotes a certified optimum; IF denotes analytical infeasibility in this sweep; TL-F denotes a time limit with a feasible incumbent; TL-N denotes a time limit without an incumbent; NA denotes unavailable or unattempted results. IR losses and counts are relative to the no-contract reference. Listed members are worse off in the saved BB settlement. Asset suffixes apply to each ID in a range.}
+\label{tab:Q2_sensitivity}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}rrrrrrrrcp{0.25\linewidth}@{}}
+\toprule
+$\beta^{\mathrm{DSO}}$ & \shortstack{$C^{\mathcal C}$\\{\scriptsize DKK/day}} & \shortstack{$S^{\mathcal C}$\\{\scriptsize DKK/day}} & \shortstack{$\Delta C^{\mathcal{DP}}$\\{\scriptsize DKK/day}} & \shortstack{$\Delta C^{\mathrm{BB}}$\\{\scriptsize DKK/day}} & $N_{\mathrm{IR}}^{\mathcal{DP}}$ & $N_{\mathrm{IR}}^{\mathrm{BB}}$ & \shortstack{$L_{\mathrm{IR}}^{\mathrm{BB}}$\\{\scriptsize DKK/day}} & \shortstack{Strict\\BB+IR} & Members worse off under BB \\
+\midrule
+0.000 & 442.02 & -43.78 & 0.00 & 0.00 & 13 & 10 & 104.08 & IF & C1--C4, C1--C4\_B, C3--C4\_PV \\
+0.250 & 419.89 & -21.65 & 0.00 & 0.00 & 13 & 9 & 96.50 & IF & C1--C4, C1--C4\_B, C4\_PV \\
+0.500 & 396.68 & 1.56 & 0.00 & 0.00 & 13 & 8 & 91.99 & TL-N & C1--C4, C1--C4\_B \\
+0.625 & 384.51 & 13.73 & 0.00 & 0.00 & 13 & 7 & 93.35 & TL-N & C1--C4, C2--C4\_B \\
+0.750 & 372.16 & 26.08 & 0.00 & 0.00 & 13 & 7 & 91.03 & TL-N & C1--C4, C2--C4\_B \\
+0.875 & 359.77 & 38.48 & 0.00 & 0.00 & 13 & 7 & 87.89 & TL-N & C1--C4, C2--C4\_PV \\
+1.000 & 347.31 & 50.94 & 0.00 & 0.00 & 12 & 6 & 49.93 & TL-N & C1--C4, C3--C4\_B \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Import-cap sensitivity at $\beta^{\mathrm{DSO}}=0.75$. C and cap-only DP are OPT throughout. $^{\dagger}$ marks results from a TL-F BB incumbent; all other BB results are OPT. The member lists at the two tightest caps also use the TL-F incumbents. Status codes and ranges follow Table~\ref{tab:Q2_sensitivity}.}
+\label{tab:Q2_cap_Q1_benchmark}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}rrrrrrrrcp{0.25\linewidth}@{}}
+\toprule
+$f$ & Cap (kW) & \shortstack{$C^{\mathcal C}$\\{\scriptsize DKK/day}} & \shortstack{$S^{\mathcal C}$\\{\scriptsize DKK/day}} & \shortstack{$\Delta C^{\mathcal{DP}}$\\{\scriptsize DKK/day}} & \shortstack{$\Delta C^{\mathrm{BB}}$\\{\scriptsize DKK/day}} & $N_{\mathrm{IR}}^{\mathrm{BB}}$ & \shortstack{$L_{\mathrm{IR}}^{\mathrm{BB}}$\\{\scriptsize DKK/day}} & \shortstack{Strict\\BB+IR} & Members worse off under BB \\
+\midrule
+0.9 & 6.50 & 458.44 & -60.20 & 0.00 & 74.87${}^{\dagger}$ & 13${}^{\dagger}$ & 139.76${}^{\dagger}$ & IF & C1--C4, C1--C4\_B, C2--C4\_PV, C3--C4\_PVB \\
+1.0 & 7.22 & 430.18 & -31.94 & 0.00 & 111.08${}^{\dagger}$ & 13${}^{\dagger}$ & 152.07${}^{\dagger}$ & IF & C1--C4, C1--C4\_B, C2--C4\_PV, C3--C4\_PVB \\
+1.1 & 7.95 & 406.19 & -7.95 & 0.00 & 0.00 & 8 & 97.71 & IF & C1--C4, C1--C4\_B \\
+1.3 & 9.39 & 372.16 & 26.08 & 0.00 & 0.00 & 7 & 91.03 & TL-N & C1--C4, C2--C4\_B \\
+1.5 & 10.83 & 357.71 & 40.53 & 0.00 & 0.00 & 0 & 0.00 & OPT & None \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Tight-cap DP+BB solver diagnostics. Each row combines the best incumbent and strongest bound from two 60-second searches. Runtimes include supporting solves. TL-F denotes a feasible incumbent at the time limit. The efficiency-loss lower bound uses the greater of the solver bound and the centralized cost as a lower bound on BB cost.}
+\label{tab:Q2_cap_BB_tight}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{rrrrrrrc}
+\toprule
+$f$ & \shortstack{Incumbent\\{\scriptsize DKK/day}} & \shortstack{Bound\\{\scriptsize DKK/day}} & Gap (\%) & \shortstack{$\Delta C^{\mathrm{BB}}$\\{\scriptsize DKK/day}} & \shortstack{$\Delta C$ lower bound\\{\scriptsize DKK/day}} & Runtime (s) & Status \\
+\midrule
+0.9 & 533.31 & 458.44 & 14.04 & 74.87 & 0.00 & 120.46 & TL-F \\
+1.0 & 541.26 & 430.18 & 20.52 & 111.08 & 0.00 & 120.26 & TL-F \\
+\bottomrule
+\end{tabular}
+\end{table}

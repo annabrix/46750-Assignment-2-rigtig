@@ -1,0 +1,82 @@
+# Final Question 2 cleanup
+
+## Deleted files
+
+- `results/base/d1/Q2/figures/fig_q2_cap_sensitivity.pdf`
+- `results/base/d1/Q2/figures/fig_q2_cap_sensitivity.png`
+- `results/base/d1/Q2/figures/fig_q2_discount_sensitivity.pdf`
+- `results/base/d1/Q2/figures/fig_q2_discount_sensitivity.png`
+- `results/base/d1/Q2/figures/fig_q2_ir_sensitivity.pdf`
+- `results/base/d1/Q2/figures/fig_q2_ir_sensitivity.png`
+- `results/base/d1/Q2/figures/fig_q2_load_response.pdf`
+- `results/base/d1/Q2/figures/fig_q2_load_response.png`
+- `results/base/d1/Q2/figures/fig_q2_member_gains.pdf`
+- `results/base/d1/Q2/figures/fig_q2_member_gains.png`
+- `results/base/d1/Q2/figures/fig_q2_member_gains_dumbbell.pdf`
+- `results/base/d1/Q2/figures/fig_q2_member_gains_dumbbell.png`
+- `results/base/d1/Q2/figures/fig_q2_member_gains_heatmap.pdf`
+- `results/base/d1/Q2/figures/fig_q2_member_gains_heatmap.png`
+- `results/base/d1/Q2/figures/fig_q2_member_gains_slide_one_column.pdf`
+- `results/base/d1/Q2/figures/fig_q2_member_gains_slide_one_column.png`
+- `results/base/d1/Q2/figures/fig_q2_prices.pdf`
+- `results/base/d1/Q2/figures/fig_q2_prices.png`
+- `results/base/d1/Q2/figures/fig_q2_sensitivity.pdf`
+- `results/base/d1/Q2/figures/fig_q2_sensitivity.png`
+- `results/base/d1/Q2/q2_all_results.csv`
+- `results/base/d1/Q2/q2_load_response.csv`
+- `results/base/d1/Q2/sensitivity/beta_0/DP_bb_ir_relax_hourly.csv`
+- `results/base/d1/Q2/sensitivity/beta_0/DP_bb_ir_relax_members.csv`
+- `results/base/d1/Q2/sensitivity/beta_0.25/DP_bb_ir_relax_hourly.csv`
+- `results/base/d1/Q2/sensitivity/beta_0.25/DP_bb_ir_relax_members.csv`
+- `results/base/d1/Q2/sensitivity/beta_0.5/DP_bb_ir_relax_hourly.csv`
+- `results/base/d1/Q2/sensitivity/beta_0.5/DP_bb_ir_relax_members.csv`
+- `results/base/d1/Q2/sensitivity/beta_0.625/DP_bb_ir_relax_hourly.csv`
+- `results/base/d1/Q2/sensitivity/beta_0.625/DP_bb_ir_relax_members.csv`
+- `results/base/d1/Q2/sensitivity/beta_0.75/DP_bb_ir_relax_hourly.csv`
+- `results/base/d1/Q2/sensitivity/beta_0.75/DP_bb_ir_relax_members.csv`
+- `results/base/d1/Q2/sensitivity/beta_0.875/DP_bb_ir_relax_hourly.csv`
+- `results/base/d1/Q2/sensitivity/beta_0.875/DP_bb_ir_relax_members.csv`
+- `results/base/d1/Q2/sensitivity/beta_1/DP_bb_ir_relax_hourly.csv`
+- `results/base/d1/Q2/sensitivity/beta_1/DP_bb_ir_relax_members.csv`
+- `results/base/d1/Q2/sensitivity/cap_factor_2/C_dispatch.csv`
+- `results/base/d1/Q2/sensitivity/cap_factor_2/C_hourly.csv`
+- `results/base/d1/Q2/sensitivity/cap_factor_2/C_members.csv`
+- `results/base/d1/Q2/sensitivity/cap_factor_2/DP_bb_hourly.csv`
+- `results/base/d1/Q2/sensitivity/cap_factor_2/DP_bb_ir_hourly.csv`
+- `results/base/d1/Q2/sensitivity/cap_factor_2/DP_bb_ir_members.csv`
+- `results/base/d1/Q2/sensitivity/cap_factor_2/DP_bb_members.csv`
+- `results/base/d1/Q2/sensitivity/cap_factor_2/DP_cap_hourly.csv`
+- `results/base/d1/Q2/sensitivity/cap_factor_2/DP_cap_members.csv`
+- `results/base/d1/Q2/sensitivity/cap_factor_4/C_dispatch.csv`
+- `results/base/d1/Q2/sensitivity/cap_factor_4/C_hourly.csv`
+- `results/base/d1/Q2/sensitivity/cap_factor_4/C_members.csv`
+- `results/base/d1/Q2/sensitivity/cap_factor_4/DP_bb_hourly.csv`
+- `results/base/d1/Q2/sensitivity/cap_factor_4/DP_bb_ir_hourly.csv`
+- `results/base/d1/Q2/sensitivity/cap_factor_4/DP_bb_ir_members.csv`
+- `results/base/d1/Q2/sensitivity/cap_factor_4/DP_bb_members.csv`
+- `results/base/d1/Q2/sensitivity/cap_factor_4/DP_cap_hourly.csv`
+- `results/base/d1/Q2/sensitivity/cap_factor_4/DP_cap_members.csv`
+- `run_ir_relax.py`
+- `run_q2_sensitivity.py`
+
+## Updated files
+
+- `.gitignore`
+- `README.md`
+- `main.py`
+- `q2_audit.py`
+- `q2_sensitivity_tables.py`
+- `q2_tables.py`
+- `results/base/d1/Q2/q2_dispatch_validation.csv`
+- `results/base/d1/Q2/q2_findings.md`
+- `results/base/d1/Q2/q2_q1_crosscheck.csv`
+- `results/base/d1/Q2/q2_results_tables.tex`
+- `results/base/d1/Q2/q2_section_2_5_updated.tex`
+- `results/base/d1/Q2/q2_sensitivity_asset_breakdown.csv`
+- `results/base/d1/Q2/q2_sensitivity_beta.csv`
+- `results/base/d1/Q2/q2_sensitivity_beta_updated.csv`
+- `results/base/d1/Q2/q2_sensitivity_cap_factor.csv`
+- `results/base/d1/Q2/q2_sensitivity_cap_factor_updated.csv`
+- `results/base/d1/Q2/q2_sensitivity_consistency.csv`
+- `results/base/d1/Q2/q2_sensitivity_member_gains.csv`
+- `results/base/d1/Q2/q2_sensitivity_tables_updated.tex`

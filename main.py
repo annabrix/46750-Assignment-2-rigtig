@@ -1,14 +1,4 @@
-"""Entry point of the Assignment 2 starter package: load a community and summarize it.
-
-    python main.py                                   # base case (16 members), day d1
-    python main.py --community my_mix                # your own data/params_community_my_mix.json
-    python main.py --day d4                          # another day of the week (and that day's cap)
-    python main.py --members                         # also print every member's Assignment 1 summary
-    python main.py --demo                            # also run the scenario-generation demonstration (Question 3)
-
-No model is provided: build your Assignment 1 model class on the ``InputData`` of each member, then the community
-models of the assignment (R, I, C, DP, ...) on top of it, one function per experiment, writing to ``results/``.
-"""
+"""Run the Assignment 2 energy community experiments for Questions 1–3."""
 from __future__ import annotations
 
 import argparse
@@ -20,6 +10,8 @@ from src.community_model import CommunityModel
 from src.dynamic_pricing import build_dp, solve_dp, solution_values
 from src.stochastic_pricing import draw_scenarios as _draw_scenarios, evaluate_prices, StochasticDP
 from src import scenario_generation as sg
+
+import q2_main
 
 Q3_THETA_RANGE = None                   # (lo, hi) of the profile scaling theta; None = the uncertainty file (0.8, 1.2)
 
@@ -1112,8 +1104,12 @@ def main() -> None:
     ap.add_argument("--central", action="store_true", help="Q1: solve model C (community contract) and compare with R and I")
     ap.add_argument("--sensitivity", action="store_true", help="Q1: sweep the discount and the cap tightness")
     ap.add_argument("--settlement", action="store_true", help="Q1: settle C at the internal prices, test budget balance and IR")
-    ap.add_argument("--q2-sensitivity", action="store_true", help="Q2: DP (cap, budget balance) over the discount; blocking members")
-    ap.add_argument("--q2", action="store_true", help="Q2: DP on the base case, cap -> budget balance -> IR")
+    ap.add_argument("--all", action="store_true", help="run the main Q1, Q2 and Q3 experiments")
+    ap.add_argument("--q1-figures", action="store_true", help="Q1: draw the report figures for base/d1")
+    q2_main.add_arguments(ap.add_argument_group("Question 2"))
+    ap.add_argument("--q2-dp", action="store_true", help="Q2: run the DP implementation used as the Q3 baseline")
+    ap.add_argument("--q2-dp-sensitivity", action="store_true", help="Q2: sweep discounts with the Q3 baseline implementation")
+    ap.add_argument("--q3-scenarios", action="store_true", help="Q3: export all seven report scenario CSVs")
     ap.add_argument("--q3-baseline", action="store_true", help="Q3: deterministic DP prices on 100 out-of-sample scenarios")    
     ap.add_argument("--q3-sdp", action="store_true", help="Q3: SDP^b vs DP, in-sample and out-of-sample")
     ap.add_argument("--q3-models", default="b,cvar,cc", help="Q3: models to solve, comma-separated: b, cvar, cc")
@@ -1143,9 +1139,14 @@ def main() -> None:
     ap.add_argument("--q3-budget-tol", type=float, default=0.5,
                     help="Q3 step 5: free band of the expected budget balance (DKK/day), penalty beyond; negative = exact")
 
-
-        
     args = ap.parse_args()
+    if args.q2_report and (args.community, args.day) != ("base", "d1"):
+        ap.error("--q2-report requires the base community and day d1")
+    if args.all:
+        args.reference = args.individual = args.central = True
+        args.sensitivity = args.settlement = True
+        args.q2_best_response = args.q3_sdp = True
+        args.q2 = args.q2 or "all"
 
     com = load_community(args.community, day=args.day)
     print(com.summary(), "\n")
@@ -1170,11 +1171,19 @@ def main() -> None:
         run_sensitivity(com, RESULTS_DIR / args.community / args.day)
     if args.settlement:
         run_settlement(com, RESULTS_DIR / args.community / args.day)
-    if args.q2_sensitivity:
+    if args.q1_figures:
+        from fig_q1_comparison import run_figures
+        run_figures()
+    q2_main.run_experiments(args, com, RESULTS_DIR / args.community / args.day / "Q2")
+    if args.q2_dp_sensitivity:
         run_q2_sensitivity(com, RESULTS_DIR / args.community / args.day / "Q2_dp")
-    if args.q2:
+    if args.q2_dp:
         run_q2(com, RESULTS_DIR / args.community / args.day / "Q2_dp")
+    if args.q3_scenarios:
+        from export_q3_scenarios import export
+        export()
     global Q3_THETA_RANGE
+    Q3_THETA_RANGE = None
     q3_dir = RESULTS_DIR / args.community / args.day / "Q3"
     if args.q3_theta_range.strip():
         lo, hi = (float(v) for v in args.q3_theta_range.split(","))
