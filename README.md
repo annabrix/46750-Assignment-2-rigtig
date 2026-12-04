@@ -48,6 +48,9 @@ every command uses the base community and day `d1`.
 | Sensitivity (discount, cap) | `python main.py --sensitivity` | `sweep_discount.csv`, `sweep_cap.csv` |
 | Settlement (budget balance, IR) | `python main.py --settlement` | `settlement_members.csv` |
 
+
+| Figures R vs I vs C (2×2 bars, gap bars, hourly import) | `python fig_q1_comparison.py` (choose with `--figs bars2x2,bars,hourly`) | `results/fig_q1_RIC_comparison.png`, `results/fig_q1_RIC_gap.png`, `results/fig_q1_hourly_import.png` |
+
 ### 0.3 Question 2
 
 The numbers of Question 2 in the report come from the scripts below (output in `results/base/d1/Q2/`):
