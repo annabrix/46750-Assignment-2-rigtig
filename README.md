@@ -113,15 +113,18 @@ in the last column.
 | 3.1 DP prices on 100 test scenarios | `python main.py --q3-baseline` | `q3_baseline_scenario.csv`, `q3_baseline_member.csv`, `q3_scenarios_seed100_theta.csv` | ~10 min |
 | 3.2-3.3 Validation of the variations (limit cases beta_r = 0 and eps = 1 reproduce SDP^b, predicted ordering of the in-sample costs, on 2 scenarios) | `python main.py --q3-validate` | printed; saved run in `q3_validate.log` | ~10 min |
 | 3.4 SDP^b, SDP^CVaR (alpha = 0.2, beta_r = 0.5), SDP^CC (eps = 0.2) vs DP, in- and out-of-sample | `python main.py --q3-sdp --q3-models b,cvar,cc --q3-time-limit 300` | `q3_prices.csv/.png`, `q3_sdp_summary.csv`, `q3_sdp_scenarios.csv`, `q3_sdp_members.csv`, `q3_oos_distribution.png/.pdf` | ~1 h |
-| 3.4 SDP^CC with eps = 0 (elastic budget band 0.5 DKK, deficit tolerance 1 DKK) | `python main.py --q3-sdp --q3-models b,cvar,cc --q3-eps 0 --q3-deficit-tol 1 --q3-cc-budget-tol 0.5 --q3-time-limit 1800` | `SDP_CC_eps0_tol1_btol0.5_N5_seed1_*` | ~1 h |
+| 3.4 SDP^CC with eps = 0 (elastic budget band 0.5 DKK, deficit tolerance 1 DKK) | `python main.py --q3-sdp --q3-models b,cvar,cc --q3-eps 0 --q3-deficit-tol 1 --q3-cc-budget-tol 0.5 --q3-time-limit 1800` | `SDP_CC_eps0_tol1_btol0.5_N5_seed1_*`, `q3_sdp_summary_N5_seed1_eps0_tol1_a0.2_b0.5_btol0.5.csv` | ~30 min |
+| 3.4 SDP^CC with eps = 0, wider budget band 1.5 DKK (second run) | `python main.py --q3-sdp --q3-models b,cvar,cc --q3-eps 0 --q3-deficit-tol 1 --q3-cc-budget-tol 1.5 --q3-time-limit 1800` | `SDP_CC_eps0_tol1_btol1.5_N5_seed1_*`, `q3_sdp_summary_N5_seed1_eps0_tol1_a0.2_b0.5_btol1.5.csv` | ~30 min |
 | 3.5 Number of in-sample scenarios N = 2, 3, 5, 10 (elastic budget band 0.5 DKK, day-by-day warm start) | `python main.py --q3-nstudy --q3-ns 2,3,5,10 --q3-time-limit 1800` | `q3_nstudy_summary.csv`, `q3_nstudy_scenarios.csv`, `q3_nstudy.png/.pdf` | ~2 h |
 | 3.6 Sensitivity: beta_r = 0, 0.25, 0.5, 0.75, 1 of SDP^CVaR and eps = 0 of SDP^CC | `python main.py --q3-risk --q3-epss 0 --q3-deficit-tol 1 --q3-cc-budget-tol 0.5 --q3-time-limit 900` | `q3_risk_summary.csv`, `q3_risk.png/.pdf` | ~1 h |
 | 3.6 More uncertain members: theta in [0.6, 1.4] | `python main.py --q3-risk --q3-theta-range 0.6,1.4 --q3-elastic --q3-epss "," --q3-betas 0,0.5,1 --q3-time-limit 900` | `results/base/d1/Q3_theta0.6-1.4/` | ~1.5 h |
 
 Notes:
 
-- The eps = 0 command of 3.4 rewrites `q3_sdp_summary.csv` and `q3_oos_distribution.png` with SDP^CC at eps = 0.
-  Run the default 3.4 command **last** to get the table and figure of the report (it only loads the saved prices).
+- Runs of `--q3-sdp` with non-default settings (such as the eps = 0 runs of 3.4) write their own files, named
+  `q3_sdp_summary_<settings>.csv` etc., and no figure, so they never overwrite the table and figure of the report.
+- The first eps = 0 attempts of 3.4, without the elastic band (drop `--q3-cc-budget-tol`, with `--q3-deficit-tol 1`
+  or `1.5` and a time limit of 300 s or 1200 s), find no feasible prices, so they save no solution.
 - The elastic budget balance (`--q3-budget-tol`, default 0.5 DKK/day; `--q3-cc-budget-tol` for SDP^CC) lets the
   expected budget miss zero by up to the band for free and penalizes the rest with 100 DKK per DKK, so that any
   warm-start prices are feasible. The `budget_slack_DKK` column of the summaries shows that the penalized part

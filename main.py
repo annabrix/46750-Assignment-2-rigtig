@@ -699,10 +699,18 @@ def run_q3_sdp(com, out_dir: Path, models=("b", "cvar", "cc"), n: int = 5, seed:
         sv = solve_info[label]["expected_cost_DKK"]
         print(f"  {label:<9} solver {sv:8.2f} | evaluated {ev:8.2f} | difference {ev - sv:+.3f}")
 
-    pd.DataFrame({"hour": range(24), **prices}).to_csv(out_dir / "q3_prices.csv", index=False)
-    pd.concat(all_s).to_csv(out_dir / "q3_sdp_scenarios.csv", index=False)
-    pd.concat(all_m).to_csv(out_dir / "q3_sdp_members.csv", index=False)
-    summary.to_csv(out_dir / "q3_sdp_summary.csv", index=False)
+    # runs with non-default settings (e.g. the stricter eps = 0 attempt) get their own files, so they never
+    # overwrite the files of the default run that the report uses (Table and Figure of Section 3.4)
+    default_run = (eps == 0.2 and deficit_tol == 0.0 and cc_budget_tol is None and alpha == 0.2 and beta_r == 0.5
+                   and n == 5 and seed == 1 and n_out == 100 and seed_out == 100)
+    tag = "" if default_run else (f"_N{n}_seed{seed}_eps{eps:g}_tol{deficit_tol:g}_a{alpha:g}_b{beta_r:g}"
+                                  + (f"_btol{cc_budget_tol:g}" if cc_budget_tol is not None else ""))
+    pd.DataFrame({"hour": range(24), **prices}).to_csv(out_dir / f"q3_prices{tag}.csv", index=False)
+    pd.concat(all_s).to_csv(out_dir / f"q3_sdp_scenarios{tag}.csv", index=False)
+    pd.concat(all_m).to_csv(out_dir / f"q3_sdp_members{tag}.csv", index=False)
+    summary.to_csv(out_dir / f"q3_sdp_summary{tag}.csv", index=False)
+    if tag:
+        print(f"\nNon-default settings: results written to q3_sdp_summary{tag}.csv (default files untouched)")
 
     cols = ["mean_cost_DKK", "CVaR90_cost_DKK", "worst_cost_DKK", "mean_penalty_DKK", "P_exceed_%",
             "max_exceed_kWh", "P_deficit_%", "worst_deficit_DKK", "mean_worse_off", "optimism_gap_DKK", "VSS_DKK",
@@ -716,7 +724,8 @@ def run_q3_sdp(com, out_dir: Path, models=("b", "cvar", "cc"), n: int = 5, seed:
     for sample, name in (("in", "In-sample (targeted)"), ("out", "Out-of-sample (achieved)")):
         print(f"\n{name}")
         print(summary[summary["sample"] == sample].set_index("model")[cols].round(2).to_string())
-    plot_q3_sdp(out_dir)
+    if not tag:
+        plot_q3_sdp(out_dir)
     return summary
 
 
