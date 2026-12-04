@@ -372,3 +372,6 @@ class StochasticDP:
         if v["v_def"] and (-scen.surplus_DKK).max() > 0.9 * self.settings["big_m"]:
             raise RuntimeError("A deficit is close to big_m: increase big_m")
         return out
+    
+    
+    
