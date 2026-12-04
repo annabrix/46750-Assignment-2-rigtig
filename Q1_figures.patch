@@ -1,0 +1,30 @@
+--- a/fig_q1_comparison.py
++++ b/fig_q1_comparison.py
+@@ -18,6 +18,7 @@
+ 
+ import pandas as pd
+ 
++from main import run_settlement
+ from src.data_loader import load_community
+ from src.community_model import CommunityModel
+ 
+@@ -118,7 +119,7 @@
+ def fig_member_gains():
+     """Individual rationality of C: each member's gain against R and against I, grouped by asset class."""
+     if not SETTLEMENT_CSV.exists():
+-        raise FileNotFoundError(f"{SETTLEMENT_CSV} not found: run  python main.py --settlement  first")
++        run_settlement(load_community("base", day="d1"), SETTLEMENT_CSV.parent)
+     df = pd.read_csv(SETTLEMENT_CSV)
+     suffix = df["consumer_id"].map(lambda i: "_" + i.split("_", 1)[1] if "_" in i else "")
+     order = [i for _, s in ASSET_GROUPS for i in sorted(df.loc[suffix == s, "consumer_id"])]
+--- a/README.md
++++ b/README.md
+@@ -47,6 +47,8 @@
+ | Community contract C | `python main.py --central` | `C_members.csv`, `C_hourly.csv`, `C_net_consumption.csv` |
+ | Sensitivity (discount, cap) | `python main.py --sensitivity` | `sweep_discount.csv`, `sweep_cap.csv` |
+ | Settlement (budget balance, IR) | `python main.py --settlement` | `settlement_members.csv` |
++
++From the repository root, run `python fig_q1_comparison.py` to reproduce all four Question 1 figures. The script writes `fig_q1_RIC_comparison.png`, `fig_q1_RIC_gap.png`, `fig_q1_hourly_import.png`, and `fig_q1_member_gains.png` under `results/`. If the base-case settlement CSV is missing, the script generates it before plotting member gains.
+ 
+ ### 0.3 Question 2
+ 
