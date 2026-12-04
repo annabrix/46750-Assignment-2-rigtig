@@ -48,8 +48,7 @@ every command uses the base community and day `d1`.
 | Sensitivity (discount, cap) | `python main.py --sensitivity` | `sweep_discount.csv`, `sweep_cap.csv` |
 | Settlement (budget balance, IR) | `python main.py --settlement` | `settlement_members.csv` |
 
-
-| Figures R vs I vs C (2×2 bars, gap bars, hourly import) | `python fig_q1_comparison.py` (choose with `--figs bars2x2,bars,hourly`) | `results/fig_q1_RIC_comparison.png`, `results/fig_q1_RIC_gap.png`, `results/fig_q1_hourly_import.png` |
+From the repository root, run `python fig_q1_comparison.py` to reproduce all four Question 1 figures. The script writes `fig_q1_RIC_comparison.png`, `fig_q1_RIC_gap.png`, `fig_q1_hourly_import.png`, and `fig_q1_member_gains.png` under `results/`. If the base-case settlement CSV is missing, the script generates it before plotting member gains.
 
 ### 0.3 Question 2
 
@@ -69,12 +68,20 @@ it is not used in the report, but `--q2` is the DP baseline that Question 3 reus
 
 ### 0.4 Question 3
 
-**Scenarios and seeds.** The uncertain quantity is the members' reference profile (`rho_t^theta`), with the
-hyper-parameters of `data/preference_uncertainty_params.json` (theta ~ Uniform[0.8, 1.2], independent per member,
-aligned merging). Training (in-sample) scenarios: **seed 1**, N = 5 unless stated. Test (out-of-sample) scenarios:
-**seed 100**, 100 scenarios, the same for every model (common random numbers). The in-sample sets are nested: with
-seed 1, the first N scenarios of a larger set are the smaller set. Every command writes the theta of the scenarios it
-uses to `q3_scenarios_seed<seed>_theta.csv`.
+**Scenario data.** From the repository root, run the following command to regenerate all seven scenario CSVs used in Question 3. It uses the same scenario generator as the experiments and does not run the optimization models.
+
+```bash
+python export_q3_scenarios.py
+```
+
+| Experiment | Uniform range for theta | Training scenarios (seed 1) | Test scenarios (seed 100) | Output folder |
+|---|---|---|---|---|
+| Base case and sample-size study | [0.8, 1.2] | 2, 3, 5 and 10 | 100 | `results/base/d1/Q3/` |
+| Wider uncertainty | [0.6, 1.4] | 5 | 100 | `results/base/d1/Q3_theta0.6-1.4/` |
+
+The base range comes from `data/preference_uncertainty_params.json`. The wider experiment overrides the bounds. Each file is named `q3_scenarios_seed<seed>_N<count>_theta.csv`. For example, the wider experiment's test draws are in `results/base/d1/Q3_theta0.6-1.4/q3_scenarios_seed100_N100_theta.csv`.
+
+Each row is one joint scenario. The first column identifies the scenario, and the remaining 16 columns contain the dimensionless profile exponent drawn independently for each member. A member uses the same exponent in every hour of that scenario, giving the hourly profile factor `rho_t^theta`. The base training sets are nested: the first five rows of the 10-scenario file reproduce the five-scenario file. Within each uncertainty range, every model is evaluated on the same 100 test scenarios.
 
 **Saved solutions.** Every solved stochastic model is saved as `<tag>_prices.csv` (the 24 prices) and
 `<tag>_solve.csv` (status, solve time, MIP gap, model size), for example `SDP_b_N5_seed1`,

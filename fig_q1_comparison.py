@@ -7,6 +7,7 @@ Figures (written to results/):
     bars2x2  fig_q1_RIC_comparison.png   2x2: peak, hours above cap, exceedance, total cost
     bars     fig_q1_RIC_gap.png          3 panels: peak, exceedance, value against R
     hourly   fig_q1_hourly_import.png    hourly community import against the cap
+    gains    fig_q1_member_gains.png     gain of each member under C against R and I    
 """
 import argparse
 from pathlib import Path
@@ -15,6 +16,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.patches import Patch
 
+import pandas as pd
+
+from main import run_settlement
 from src.data_loader import load_community
 from src.community_model import CommunityModel
 
@@ -70,7 +74,7 @@ def fig_bars_2x2(models, cap):
 
 
 def fig_bars_gap(models, cap):
-    """3 panels: peak import and exceedance (DSO), value against R (community)."""
+    """3 panels: peak import and exceedance (DSO), community savings against R."""
     imports = [m.hourly["P_imp"].to_numpy() for m in models]
     over = [np.maximum(P - cap, 0.0) for P in imports]
     value = [models[0].objective - m.objective for m in models]          # > 0: cheaper than R
@@ -107,20 +111,70 @@ def fig_hourly(models, cap):
     ax.spines[["top", "right"]].set_visible(False)
     fig.tight_layout()
     _save(fig, "fig_q1_hourly_import.png")
+    
+SETTLEMENT_CSV = OUT / "base" / "d1" / "settlement_members.csv"   # written by: python main.py --settlement
+ASSET_GROUPS = [("No assets", ""), ("Battery only", "_B"), ("PV only", "_PV"), ("PV + battery", "_PVB")]
 
 
-FIGURES = ["bars2x2", "bars", "hourly"]
+def fig_member_gains():
+    """Individual rationality of C: each member's gain against R and against I, grouped by asset class."""
+    if not SETTLEMENT_CSV.exists():
+        run_settlement(load_community("base", day="d1"), SETTLEMENT_CSV.parent)
+    df = pd.read_csv(SETTLEMENT_CSV)
+    suffix = df["consumer_id"].map(lambda i: "_" + i.split("_", 1)[1] if "_" in i else "")
+    order = [i for _, s in ASSET_GROUPS for i in sorted(df.loc[suffix == s, "consumer_id"])]
+    df = df.set_index("consumer_id").loc[order]
+    groups = df.index.map(lambda i: "_" + i.split("_", 1)[1] if "_" in i else "")
+
+    y = np.arange(len(df))
+    h = 0.38
+    fig, ax = plt.subplots(figsize=(6.5, 6))
+    ax.barh(y - h / 2, df["gain_vs_R_DKK"], height=h, color=COLORS[0], label=r"gain against $\mathcal{R}$")
+    ax.barh(y + h / 2, df["gain_vs_I_DKK"], height=h, color=COLORS[1], label=r"gain against $\mathcal{I}$")
+    ax.axvline(0, color="black", linewidth=0.8)
+    lo, hi = ax.get_xlim()
+    ax.axvspan(lo, 0, color="#f4cccc", alpha=0.4, zorder=0)
+    ax.set_xlim(lo, hi)
+    ax.set_yticks(y, df.index)
+    ax.set_ylim(len(df) - 0.5, -0.5)          # top-to-bottom order, no empty space
+
+    start = 0
+    for label, s in ASSET_GROUPS:                    # separators and labels between the asset classes
+        n = int((groups == s).sum())
+        if n == 0:
+            continue
+        if start > 0:
+            ax.axhline(start - 0.5, color="gray", linewidth=0.6)
+        ax.text(1.01, start + (n - 1) / 2, label, transform=ax.get_yaxis_transform(), va="center", fontsize=9)
+        start += n
+    ax.set_title(r"Gain under $\mathcal{C}$", fontsize=11, fontweight="bold", loc="left")
+    ax.set_xlabel("Gain (DKK/day), > 0: better off")
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.legend(frameon=False, fontsize=8, loc="upper left")
+    fig.tight_layout()
+    _save(fig, "fig_q1_member_gains.png")
+
+    tol = 1e-5
+    better_R, better_I = df["gain_vs_R_DKK"] > tol, df["gain_vs_I_DKK"] > tol
+    print(f"Better off than R: {better_R.sum()} of {len(df)} | than I: {better_I.sum()} of {len(df)} "
+          f"| than both: {(better_R & better_I).sum()} of {len(df)}")
+
+
+FIGURES = ["bars2x2", "bars", "hourly", "gains"]
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--figs", default=",".join(FIGURES), help=f"comma-separated, from {FIGURES}")
     figs = [f.strip() for f in ap.parse_args().figs.split(",")]
 
-    com = load_community("base", day="d1")
-    models, cap = solve_base(com)
-    if "bars2x2" in figs:
-        fig_bars_2x2(models, cap)
-    if "bars" in figs:
-        fig_bars_gap(models, cap)
-    if "hourly" in figs:
-        fig_hourly(models, cap)
+    if {"bars2x2", "bars", "hourly"} & set(figs):      # only solve R, I and C when a figure needs them
+        com = load_community("base", day="d1")
+        models, cap = solve_base(com)
+        if "bars2x2" in figs:
+            fig_bars_2x2(models, cap)
+        if "bars" in figs:
+            fig_bars_gap(models, cap)
+        if "hourly" in figs:
+            fig_hourly(models, cap)
+    if "gains" in figs:
+        fig_member_gains()
