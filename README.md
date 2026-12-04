@@ -48,6 +48,8 @@ every command uses the base community and day `d1`.
 | Sensitivity (discount, cap) | `python main.py --sensitivity` | `sweep_discount.csv`, `sweep_cap.csv` |
 | Settlement (budget balance, IR) | `python main.py --settlement` | `settlement_members.csv` |
 
+From the repository root, run `python fig_q1_comparison.py` to reproduce all four Question 1 figures. The script writes `fig_q1_RIC_comparison.png`, `fig_q1_RIC_gap.png`, `fig_q1_hourly_import.png`, and `fig_q1_member_gains.png` under `results/`. If the base-case settlement CSV is missing, the script generates it before plotting member gains.
+
 ### 0.3 Question 2
 
 The numbers of Question 2 in the report come from the scripts below (output in `results/base/d1/Q2/`):

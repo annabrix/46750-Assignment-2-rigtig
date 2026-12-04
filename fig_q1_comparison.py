@@ -18,6 +18,7 @@ from matplotlib.patches import Patch
 
 import pandas as pd
 
+from main import run_settlement
 from src.data_loader import load_community
 from src.community_model import CommunityModel
 
@@ -118,7 +119,7 @@ ASSET_GROUPS = [("No assets", ""), ("Battery only", "_B"), ("PV only", "_PV"), (
 def fig_member_gains():
     """Individual rationality of C: each member's gain against R and against I, grouped by asset class."""
     if not SETTLEMENT_CSV.exists():
-        raise FileNotFoundError(f"{SETTLEMENT_CSV} not found: run  python main.py --settlement  first")
+        run_settlement(load_community("base", day="d1"), SETTLEMENT_CSV.parent)
     df = pd.read_csv(SETTLEMENT_CSV)
     suffix = df["consumer_id"].map(lambda i: "_" + i.split("_", 1)[1] if "_" in i else "")
     order = [i for _, s in ASSET_GROUPS for i in sorted(df.loc[suffix == s, "consumer_id"])]
