@@ -190,6 +190,10 @@ def solve_central(com, *, discount=None, cap=None,
         for name in ("P_imp", "P_exp", "E")
     )
 
+    if ct.export_capacity_limit_kW is not None:
+        for variable in exp.values():
+            variable.UB = ct.export_capacity_limit_kW
+
     balance = m.addConstrs(
         (
             imp[t] - exp[t]
@@ -237,13 +241,36 @@ def solve_central(com, *, discount=None, cap=None,
         "P_exp": [exp[t].X for t in T],
         "E": [exceed[t].X for t in T],
         "cap": cap,
+        "DA_price": p,
+        "discounted_import_price": a,
+        "discounted_export_price": b,
         "mu": [-cap_con[t].Pi for t in T],
     })
 
+    net = hourly.P_imp - hourly.P_exp
+    hourly["P_imp"] = net.clip(lower=0)
+    hourly["P_exp"] = -net.clip(upper=0)
+    hourly["E"] = (hourly.P_imp - hourly.cap).clip(lower=0)
+    reconstructed = (a * hourly.P_imp - b * hourly.P_exp
+                     + ct.penalty_DKK_per_kWh * hourly.E).sum()
+    bill_error = abs(reconstructed - bill.getValue())
+    if bill_error > 1e-5:
+        raise RuntimeError("Central solution failed contract bill validation")
+    start = {v.VarName: v.X for v in m.getVars()}
+    for name, column in (("P_imp", "P_imp"), ("P_exp", "P_exp"), ("E", "E")):
+        start.update({f"{name}[{t}]": hourly[column][t] for t in T})
     return {
+        "runtime_s": m.Runtime,
+        "max_primal_violation": max(m.ConstrVio, m.BoundVio),
+        "max_bill_error_DKK": bill_error,
         "cost": m.ObjVal,
         "grid_cost": bill.getValue(),
         "hourly": hourly,
+        "start": start,
+        "load": {
+            i: np.array([block["v"]["load"][t].X for t in T])
+            for i, block in blocks.items()
+        },
         "q": {
             i: np.array([
                 block["v"]["q"][t].X for t in T
@@ -309,7 +336,7 @@ def best_response(d, prices):
 # STEP 2: KKT AND COMPLEMENTARITY
 # ============================================================
 
-def _complementarity(m, multiplier, slack_expr, name):
+def _complementarity(m, multiplier, slack_expr, name, fixed=None):
     """Enforce multiplier >= 0, slack >= 0 and product = 0."""
 
     slack = m.addVar(
@@ -322,15 +349,23 @@ def _complementarity(m, multiplier, slack_expr, name):
         name=f"define_slack[{name}]"
     )
 
-    m.addSOS(
-        GRB.SOS_TYPE1,
-        [multiplier, slack]
-    )
+    if fixed is None:
+        m.addSOS(GRB.SOS_TYPE1, [multiplier, slack])
+    else:
+        expr = gp.LinExpr(slack_expr)
+        value = expr.getConstant() + sum(
+            expr.getCoeff(k) * fixed[expr.getVar(k).VarName]
+            for k in range(expr.size())
+        )
+        if value > 1e-8:
+            multiplier.UB = 0
+        else:
+            slack.UB = 0
 
     return slack
 
 
-def add_kkt(m, d, block, x):
+def add_kkt(m, d, block, x, fixed=None):
     """Add all KKT conditions of one member's linear program.
 
     Includes:
@@ -409,7 +444,7 @@ def add_kkt(m, d, block, x):
             pairs.append((
                 mu,
                 _complementarity(
-                    m, mu, rhs-lhs, f"{i},{name}"
+                    m, mu, rhs-lhs, f"{i},{name}", fixed
                 )
             ))
 
@@ -424,7 +459,7 @@ def add_kkt(m, d, block, x):
             pairs.append((
                 mu,
                 _complementarity(
-                    m, mu, lhs-rhs, f"{i},{name}"
+                    m, mu, lhs-rhs, f"{i},{name}", fixed
                 )
             ))
 
@@ -456,7 +491,7 @@ def add_kkt(m, d, block, x):
                     m,
                     mu,
                     v - float(v.LB),
-                    f"{i},lb,{v.index}"
+                    f"{i},lb,{v.index}", fixed
                 )
             ))
 
@@ -475,7 +510,7 @@ def add_kkt(m, d, block, x):
                     m,
                     mu,
                     float(v.UB) - v,
-                    f"{i},ub,{v.index}"
+                    f"{i},ub,{v.index}", fixed
                 )
             ))
 
@@ -507,6 +542,7 @@ def build_dp(
     cap=None,
     price_bound=None,
     min_relax=False,
+    fixed_dispatch=None,
     verbose=False
 ):
     """Build optimistic bilevel MILP using KKT.
@@ -598,6 +634,19 @@ def build_dp(
         name="DSO_cap"
     )
 
+    if ct.export_capacity_limit_kW is not None:
+        for variable in exp.values():
+            variable.UB = ct.export_capacity_limit_kW
+
+    # Settlement must use actual meter readings and actual exceedance.
+    # Budget balance could otherwise be attained by inflating the bill.
+    for t in T if fixed_dispatch is None else ():
+        m.addSOS(GRB.SOS_TYPE1, [imp[t], exp[t]])
+        _complementarity(
+            m, exceed[t], cap[t] - imp[t] + exceed[t],
+            f"meter_cap,{t}"
+        )
+
     # Same external grid-cost formulation as Q1
     a = p + (1-beta) * com.import_tariff
     b = p - (1-beta) * com.export_tariff
@@ -620,7 +669,7 @@ def build_dp(
     # Replace each lower-level LP with KKT
     kkt = {
         d.consumer_id: add_kkt(
-            m, d, blocks[d.consumer_id], x
+            m, d, blocks[d.consumer_id], x, fixed_dispatch
         )
         for d in com.members
     }
@@ -674,6 +723,15 @@ def build_dp(
         m.setObjective(welfare, GRB.MINIMIZE)
 
     m.update()
+    if fixed_dispatch is not None:
+        physical = [*imp.values(), *exp.values(), *exceed.values()]
+        physical.extend(
+            v for block in blocks.values() for family in block["v"].values()
+            for v in family.values()
+        )
+        for variable in physical:
+            variable.LB = variable.UB = fixed_dispatch[variable.VarName]
+        m.update()
 
     return {
         "model": m,
@@ -686,6 +744,8 @@ def build_dp(
         "exceed": exceed,
         "cap": cap,
         "grid": grid,
+        "import_price": a,
+        "export_price": b,
         "D": D,
         "phi": phi,
         "pay": pay,
@@ -706,7 +766,9 @@ def solve_dp(bundle, *, time_limit=300, verbose=False):
     m.Params.OutputFlag = int(verbose)
     m.Params.TimeLimit = float(time_limit)
     m.Params.MIPGap = 1e-4
+    m.Params.Threads = 4
 
+    m.Params.DualReductions = 0
     m.optimize()
 
     status = {
@@ -722,7 +784,9 @@ def solve_dp(bundle, *, time_limit=300, verbose=False):
         "variant": bundle["variant"],
         "runtime_s": m.Runtime,
         "mip_gap": float(m.MIPGap)
-        if m.SolCount else np.nan,
+        if m.IsMIP and m.SolCount else (0.0 if m.Status == GRB.OPTIMAL else np.nan),
+        "objective_bound": (float(m.ObjBound) if m.IsMIP else
+                            m.ObjVal if m.Status == GRB.OPTIMAL else np.nan),
         "n_vars": m.NumVars,
         "n_sos": m.NumSOS,
         "has_solution": m.SolCount > 0,
@@ -750,6 +814,8 @@ def solve_dp(bundle, *, time_limit=300, verbose=False):
             bundle["exceed"][t].X for t in T
         ],
         "cap": bundle["cap"],
+        "discounted_import_price": bundle["import_price"],
+        "discounted_export_price": bundle["export_price"],
     })
 
     member_rows = []
@@ -792,6 +858,7 @@ def solve_dp(bundle, *, time_limit=300, verbose=False):
                 bundle["relax"][i].X
                 if i in bundle["relax"] else 0,
             "net_kWh": q.sum(),
+            **{f"load_{t}": blk["v"]["load"][t].X for t in T},
             **{
                 f"q_{t}": q[t]
                 for t in T
@@ -801,7 +868,18 @@ def solve_dp(bundle, *, time_limit=300, verbose=False):
     members = pd.DataFrame(member_rows)
     grid_value = bundle["grid"].getValue()
 
+    net = hourly.P_imp - hourly.P_exp
+    max_meter_gap = max(
+        (hourly.P_imp - net.clip(lower=0)).abs().max(),
+        (hourly.E - (hourly.P_imp - hourly.cap).clip(lower=0)).abs().max(),
+    )
+    if max(max_pay_gap, max_stat, max_comp, max_meter_gap) > 1e-3:
+        raise RuntimeError("Dynamic pricing solution failed KKT or meter validation")
+
     out.update({
+        "start": {v.VarName: v.X for v in m.getVars()},
+        "max_meter_gap": max_meter_gap,
+        "max_primal_violation": max(m.ConstrVio, m.BoundVio),
         "objective_DKK":
             bundle["welfare"].getValue(),
         "solver_objective": m.ObjVal,
@@ -826,7 +904,7 @@ def solve_dp(bundle, *, time_limit=300, verbose=False):
 # STEP 3: INDIFFERENCE ANALYSIS
 # ============================================================
 
-def indifference(com, prices, tol=1e-7):
+def indifference(com, prices, tol=1e-7, *, include_all=False):
     """Identify hours with multiple optimal member responses.
 
     For fixed prices, calculate the minimum and maximum
@@ -841,6 +919,7 @@ def indifference(com, prices, tol=1e-7):
 
         m = r["model"]
         b = r["block"]
+        m.Params.FeasibilityTol = 1e-9
 
         m.addConstr(
             m.getObjective() <= r["cost"] + tol,
@@ -876,12 +955,15 @@ def indifference(com, prices, tol=1e-7):
                         "Indifference max failed"
                     )
 
+                rec[f"{name}_min_kWh"] = lo
+                rec[f"{name}_max_kWh"] = var.X
                 rec[f"{name}_range_kWh"] = var.X-lo
 
-            if (
+            rec["indifferent"] = (
                 rec["load_range_kWh"] > 1e-4
                 or rec["q_range_kWh"] > 1e-4
-            ):
+            )
+            if include_all or rec["indifferent"]:
                 rows.append(rec)
 
     return pd.DataFrame(
@@ -889,7 +971,7 @@ def indifference(com, prices, tol=1e-7):
         columns=[
             "consumer_id",
             "hour",
-            "load_range_kWh",
-            "q_range_kWh",
+            "load_min_kWh", "load_max_kWh", "load_range_kWh",
+            "q_min_kWh", "q_max_kWh", "q_range_kWh", "indifferent",
         ]
     )

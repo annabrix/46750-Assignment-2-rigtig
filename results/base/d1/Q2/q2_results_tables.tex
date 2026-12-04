@@ -1,0 +1,44 @@
+% Requires \usepackage{booktabs}. Table numbers follow the surrounding report.
+
+% Q2 Table 6
+
+\begin{table}[htbp]
+\centering
+\caption{Base-case dynamic pricing. Monetary entries are in DKK/day. IR counts gains below $-10^{-5}$ DKK/day. The strict run reached the 60 s limit with no incumbent; its cost bound was 372.16 DKK/day.}
+\label{tab:q2-base}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrrl}
+\toprule
+Model & Cost & Eff. loss & Surplus & IR count & IR loss & Status \\
+\midrule
+DP & 372.16 & 0.00 & 165.71 & 13 & 151.06 & Optimal \\
+DP+BB & 372.16 & 0.00 & 0.00 & 7 & 91.03 & Optimal \\
+DP+BB+IR & -- & -- & -- & -- & -- & Limit (no inc.) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% Additional supporting-price LP table
+
+\begin{table}[htbp]
+\centering
+\caption{Fixed-C supporting-price LP, Gurobi status Optimal. The certificate applies to the saved centralized physical dispatch.}
+\label{tab:q2-fixed}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lr}
+\toprule
+Member & IR slack (DKK/day) \\
+\midrule
+C1 & 13.200295 \\
+C2 & 15.814295 \\
+C2\_B & 1.501190 \\
+C3 & 20.799295 \\
+C3\_B & 6.501190 \\
+C4 & 22.799295 \\
+C4\_B & 8.501190 \\
+\textbf{Total} & 89.116749 \\
+\bottomrule
+\end{tabular}
+\end{table}
